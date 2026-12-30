@@ -1,0 +1,33 @@
+# Reads new FOMC statements with Claude and commits the result.
+# Needs the repository secret ANTHROPIC_API_KEY. No new statement means no AI call.
+name: Read FOMC statement
+on:
+  schedule:
+    - cron: "20 19,23 * * *" # after the 2:00 p.m. New York decision, then again for the 4-hour move
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: read-fomc
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install "anthropic>=2.0,<3"
+      - run: python -m unittest tests.test_fomc_reader
+      - run: python scripts/read_fomc.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Commit when something changed
+        if: always()
+        run: |
+          git add dashboard-web/input/fomc.json dashboard-web/data.js
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data(fomc): read new statement"
+          git push

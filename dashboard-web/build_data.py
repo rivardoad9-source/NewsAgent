@@ -52,6 +52,7 @@ def fed() -> dict:
         r["diff"] = diff(text[r["vs"]], text[r["date"]])
     for m in data["meetings"]:
         del m["text"]
+    data["readings"] = data["readings"][-3:]
     return data
 
 

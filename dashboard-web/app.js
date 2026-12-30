@@ -53,41 +53,28 @@
   };
   const all = Object.entries(D.dates).flatMap(([k, v]) => v.map((d) => ({ k, t: k === "FOMC" ? nyToUtc(d, 14, 0) : nyToUtc(d, 8, 30) }))).sort((a, b) => a.t - b.t);
   const when = (t) => `${new Date(t).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })} pukul ${new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
-  const DAYS = 42, DAY = 864e5, BRIEF = { CPI: "Consumer prices", PPI: "Producer prices", NFP: "Jobs report", GDP: "GDP", FOMC: "Fed decision" };
-  let sel = null, runwayDay = "";
+  const BRIEF = { CPI: "Consumer prices", PPI: "Producer prices", NFP: "Jobs report", GDP: "GDP", FOMC: "Fed decision" };
+  let sel = null, drawn = "";
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const reaction = (k) => {
-    if (k === "FOMC") { const m = D.fed.meetings.at(-1).move.BTC["15m"]; return [`<i>Bitcoin</i> ${m < 0 ? "fell" : "rose"} ${Math.abs(m).toFixed(2)}%`, "<i>after the last one.</i>", `Angka gerak diambil dari 15 menit pertama setelah pernyataan ${tanggal(D.fed.meetings.at(-1).date + "T12:00Z")}.`]; }
+    if (k === "FOMC") { const last = D.fed.meetings.findLast((x) => Number.isFinite(x.move?.BTC?.["15m"])); if (!last) return ["<i>No market history</i>", "<i>recorded yet.</i>", ""]; const m = last.move.BTC["15m"]; return [`<i>Bitcoin</i> ${m < 0 ? "fell" : "rose"} ${Math.abs(m).toFixed(2)}%`, "<i>after the last one.</i>", `Angka gerak diambil dari 15 menit pertama setelah pernyataan ${tanggal(last.date + "T12:00Z")}.`]; }
     const m = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === "15m");
     if (!m) return ["<i>No market history</i>", "<i>recorded yet.</i>", ""];
     return ["<i>Bitcoin usually</i>", `<i>moves</i> ${m.move.toFixed(2)}%<i>,</i>`, "Angka gerak adalah rata-rata 15 menit pertama sejak 2019, naik maupun turun.", `${(m.move / D.normalDay.BTC["15m"].mean).toFixed(1)} times <i>normal.</i>`];
   };
-  const runway = (left) => {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const list = left.filter((e) => e.t - today < DAYS * DAY), used = {};
-    $("runway").innerHTML = Array.from({ length: DAYS + 1 }, (_, i) => `<li class="tick${new Date(+today + i * DAY).getDay() % 6 ? "" : " off"}" aria-hidden="true" style="left:${i / DAYS * 100}%"></li>`).join("") + list.map((e, i) => {
-      const x = (e.t - today) / (DAYS * DAY) * 100, end = x > 86, a = end ? x - 13 : x, b = a + 13, free = (n) => (used[n] ||= []).every(([p, q]) => b <= p || a >= q);
-      const lane = free(i % 2) ? i % 2 : free(1 - i % 2) ? 1 - i % 2 : -1; if (lane < 0) return ""; used[lane].push([a, b]);
-      return `<li class="ev ${lane ? "down" : "up"}${end ? " end" : ""}" style="left:${x}%"><button type="button" data-t="${e.t}" data-k="${e.k}" aria-pressed="false"><b>${BRIEF[e.k]}</b><span>${new Date(e.t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></button></li>`;
-    }).join("");
-  };
   const clock = () => {
     const left = all.filter((e) => e.t > Date.now());
-    if (!left.length) { $("line").textContent = "No dates left on the calendar."; $("nextWhen").textContent = "Jadwal tahun berikutnya perlu ditambahkan."; $("runway").replaceChildren(); return; }
+    if (!left.length) { $("line").textContent = "No dates left on the calendar."; $("nextWhen").textContent = "Jadwal tahun berikutnya perlu ditambahkan."; return; }
     if (!sel || sel.t <= Date.now()) sel = left[0];
     const s = Math.floor((sel.t - Date.now()) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     const c = d ? `${plural(d, "day")}, ${plural(h, "hour")}` : h ? `${plural(h, "hour")}, ${plural(m, "minute")}` : `${m}m ${s % 60}s`, r = reaction(sel.k);
     const html = `<span>${BRIEF[sel.k]} <i>in</i></span><span>${c}<i>.</i></span><span>${r[0]}</span><span>${r[1]}</span>${r[3] ? `<span>${r[3]}</span>` : ""}`;
     if ($("line").dataset.now !== html) { $("line").dataset.now = html; $("line").innerHTML = html; }
     $("nextWhen").textContent = `${when(sel.t)}, waktu perangkat Anda (${sel.k === "FOMC" ? "14.00" : "08.30"} di New York). ${r[2]}`;
-    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); summary(); calendar(); }
-    $("runway").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.t) === sel.t && b.dataset.k === sel.k)));
+    const key = `${new Date().toDateString()}${left.length}`; if (drawn !== key) { drawn = key; summary(); calendar(); }
   };
-  $("runway").onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    sel = all.find((x) => x.t === Number(b.dataset.t) && x.k === b.dataset.k); clock();
-    $("line").getAnimations?.().forEach((a) => a.cancel()); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) $("line").animate([{ opacity: 0.2 }, { opacity: 1 }], 220);
-    if (IND[sel.k]) { pick = sel.k; tiles(); detail(); }
+  const choose = (e) => {
+    sel = e; clock(); if (IND[e.k]) { pick = e.k; tiles(); detail(); }
   };
 
   // ---------- Tiles ----------
@@ -128,7 +115,7 @@
     const say = hot.length ? `Hati-hati mulai pukul ${daftar(hot.map((e) => jam(e.t)))}. Yang paling rawan adalah 15 menit pertama.` : ev.some((e) => !size(e.k)) ? "Ada rilis, dan efeknya ke Bitcoin belum tercatat. Tetap perhatikan jamnya." : ev.length ? "Ada rilis, tetapi gerak Bitcoin biasanya hampir sama dengan hari biasa." : "Tidak ada rilis ekonomi besar yang terjadwal.";
     $("calDay").innerHTML = `<p class="dim">${new Date(`${calDay}T12:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${calDay === today ? ", hari ini" : ""}</p><h3 class="lvl" lang="en">${l}</h3><p class="calSay">${say}</p>${ev.map((e) => `<div class="calEv"><h3 lang="en">${EVENT[e.k]}<span>${jam(e.t)}</span></h3><p>${ABOUT[e.k]}</p><p class="dim">${effect(e.k)}</p></div>`).join("")}${!ev.length && next ? `<div class="calEv"><p class="dim">Rilis berikutnya: ${EVENT[next.k]}, ${new Date(next.t).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })} pukul ${jam(next.t)}.</p></div>` : ""}`;
   };
-  $("calGrid").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; calDay = b.dataset.d; calendar(); $("calGrid").querySelector(`[data-d="${calDay}"]`).focus({ preventScroll: true }); };
+  $("calGrid").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; calDay = b.dataset.d; calendar(); const ev = (byDay[calDay] || []).filter((x) => x.t > Date.now()), e1 = ev.find((x) => careful(x.k)) || ev[0]; if (e1) choose(e1); $("calGrid").querySelector(`[data-d="${calDay}"]`).focus({ preventScroll: true }); };
   const turn = (n) => { calMonth = shift(calMonth, n); const keys = Object.keys(byDay).filter((d) => d.startsWith(calMonth) && d >= dayKey(Date.now())).sort(); calDay = calMonth === thisMonth() ? dayKey(Date.now()) : keys.find((d) => level(d) === "Careful") || keys[0] || `${calMonth}-01`; calendar(); };
   $("calPrev").onclick = () => turn(-1); $("calNext").onclick = () => turn(1);
 
@@ -210,12 +197,13 @@
   };
   const fed = () => {
     const f = D.fed.readings[fedPick], m = D.fed.meetings.find((x) => x.date === f.date), day = (d) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric" }), sg = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)}%`;
+    const mv = m.move?.BTC || {}, part = [["15m", "15 menit"], ["4h", "4 jam"]].filter(([w]) => Number.isFinite(mv[w])).map(([w, t]) => `${sg(mv[w])} dalam ${t}`), gerak = part.length ? `Setelah pernyataan ini, Bitcoin bergerak ${part.join(" dan ")}.` : "Gerak pasar setelah pernyataan ini belum tercatat.";
     $("fedHead").textContent = `The Fed ${m.action === "Held" ? "held its rate at" : `${m.action.toLowerCase()} its rate to`} ${m.rate}%. AI reading: ${f.overall.toLowerCase()}.`;
     $("fedSeg").innerHTML = D.fed.readings.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === fedPick}">${day(x.date)}</button>`).join("");
     $("fedBody").innerHTML = `<div><h3>What changed since ${day(f.vs)}</h3><p class="diff" lang="en">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p>
       <p class="key"><span><del>Removed</del></span><span><ins>Added</ins></span></p></div>
       <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q lang="en">${esc(p.quote)}</q></li>`).join("")}</ul>
-      <p class="dim">Hasil suara ${m.vote}. Setelah pernyataan ini, Bitcoin bergerak ${sg(m.move.BTC["15m"])} dalam 15 menit dan ${sg(m.move.BTC["4h"])} dalam 4 jam. Dibaca oleh ${D.fed.reader} pada ${tanggal(D.fed.readOn + "T12:00Z")}. Firmer berarti condong ke suku bunga lebih tinggi, softer sebaliknya.</p></div>`;
+      <p class="dim">Hasil suara ${m.vote}. ${gerak} Dibaca oleh ${esc(f.reader)} pada ${tanggal(f.readOn + "T12:00Z")}. Firmer berarti condong ke suku bunga lebih tinggi, softer sebaliknya.</p></div>`;
   };
   $("fedSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; fedPick = Number(b.dataset.i); fed(); $("fedSeg").querySelector(`[data-i="${fedPick}"]`).focus(); };
   fed();
@@ -236,6 +224,15 @@
   $("swarm").onpointerover = (e) => { const c = cb[e.target.dataset?.i]; $("swarm").querySelector(".on")?.classList.remove("on"); if (!c) { $("dotRead").textContent = idleDot; return; } e.target.classList.add("on"); $("dotRead").textContent = `${SHORT[c.indicator]}, ${COIN[c.asset]}, ${T[c.horizon]} setelah rilis: tepat ${c.rate.toFixed(1)}% dari ${c.n} kali.`; };
   $("proofTable").innerHTML = `<thead><tr><th>Release</th><th>Coin</th><th>Window</th><th>Right</th><th>95% range</th><th>Tests</th></tr></thead><tbody>${cb.map((c) => `<tr><td>${SHORT[c.indicator]}</td><td>${c.asset}</td><td>${c.horizon}</td><td>${c.rate.toFixed(1)}%</td><td>${(c.rate - 1.96 * c.se).toFixed(0)} to ${(c.rate + 1.96 * c.se).toFixed(0)}%</td><td>${c.n}</td></tr>`).join("")}</tbody>`;
   $("alerts").innerHTML = D.events.map((e) => { const m = e.moves["BTC/USD"], x = Object.entries(m).filter(([, v]) => v !== null).map(([h, v]) => `${v.toFixed(2).replace("-", "−")}% dalam ${T[h]}`).join(", "); return `<div class="al"><p><b>${IND[e.indicator].name}, ${new Date(e.release_utc).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}</b></p><p class="dim">${fmt(e.indicator, e.actual)}, sebelumnya ${fmt(e.indicator, e.previous)}. Bitcoin ${x}.</p><p style="margin-top:10px">${chip(e.verdict)}</p></div>`; }).join("");
+
+  // ---------- Tabs ----------
+  const tabs = [...$("tabs").children];
+  const open = (id, focus) => tabs.forEach((t) => { const on = t.id === `tab-${id}`; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; if (on && focus) t.focus(); });
+  $("tabs").onclick = (e) => { const t = e.target.closest("[role=tab]"); if (t) { open(t.getAttribute("aria-controls")); link(t); } };
+  $("tabs").onkeydown = (e) => { const i = tabs.indexOf(e.target), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (n === undefined) return; e.preventDefault(); const t = tabs[(n + tabs.length) % tabs.length]; open(t.getAttribute("aria-controls"), true); link(t); };
+  const link = (t) => { try { window.history.replaceState(null, "", `#${t.getAttribute("aria-controls")}`); } catch { /* file preview */ } };
+  const fromLink = () => { const id = location.hash.slice(1); if (tabs.some((t) => t.id === `tab-${id}`)) open(id); };
+  fromLink(); addEventListener("hashchange", fromLink);
 
   // ---------- Live data, saved data as the fallback ----------
   const status = () => { $("status").textContent = (note.bls === "live" ? "Angka langsung dari BLS" : note.bls === "loading" ? "Memuat angka terbaru" : `Angka tersimpan per ${tanggal(D.saved.saved + "T12:00Z")}, sumber langsung sedang tidak tersedia`) + (note.px ? `. ${note.px}` : ""); };

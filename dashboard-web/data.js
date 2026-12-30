@@ -1,6 +1,6 @@
 // Built by build_data.py. Do not edit by hand.
 window.MACROAI_DATA = {
- "builtAt": "2026-12-30T16:22+00:00",
+ "builtAt": "2026-12-30T16:36+00:00",
  "calibration": {
   "period": "2019-01-01 s/d 2026-09-07",
   "combos": [
@@ -1032,8 +1032,6 @@ window.MACROAI_DATA = {
  },
  "fed": {
   "source": "https://www.federalreserve.gov/newsevents/pressreleases/",
-  "reader": "Claude Opus 5.6",
-  "readOn": "2026-12-30",
   "meetings": [
    {
     "date": "2026-09-16",
@@ -1094,6 +1092,8 @@ window.MACROAI_DATA = {
    {
     "date": "2026-10-28",
     "vs": "2026-09-16",
+    "reader": "Claude Opus 5.6",
+    "readOn": "2026-12-30",
     "overall": "Mixed",
     "summary": "Suku bunga ditahan, tetapi dua anggota ingin menaikkannya dan pandangan soal pertumbuhan menguat.",
     "points": [
@@ -1216,6 +1216,8 @@ window.MACROAI_DATA = {
    {
     "date": "2026-12-09",
     "vs": "2026-10-28",
+    "reader": "Claude Opus 5.6",
+    "readOn": "2026-12-30",
     "overall": "Firmer",
     "summary": "Suku bunga naik, suara kembali bulat, dan kalimat soal menunggu data sudah hilang.",
     "points": [
