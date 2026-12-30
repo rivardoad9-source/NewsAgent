@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>MacroAI dashboard</title>
+<meta name="claude:search" content="Dashboard project MacroAI, pemantau rilis data ekonomi AS (CPI, PPI, NFP, GDP, FOMC) yang memberi bias posisi berbasis aturan. Berisi hasil backtest 24 kombinasi, simulator aturan yang bisa dicoba, dua rilis yang tercatat, dan jadwal 2026. Tampilan grafik gaya koran keuangan, latar merah muda.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <p class="top"><b>MacroAI</b> <span>Snapshot <span id="built">30 Des 2026</span>, bukan data langsung</span></p>
+  <div class="open">
+  <h1 id="finding">24 kombinasi diuji. Tidak satu pun menebak arah lebih baik dari lempar koin.</h1>
+  <p class="lead">MacroAI memantau rilis data ekonomi AS, membandingkan angka baru dengan angka sebelumnya, lalu memberi bias naik, turun, atau netral dengan aturan tetap. Aturan itu diuji pada rilis 2019 sampai 2026, dan ini hasilnya.</p>
+  </div>
+
+  <figure>
+    <figcaption>
+      <h2>Seberapa sering bias cocok dengan arah harga</h2>
+      <p>Titik adalah hasil terukur, garis adalah rentang ketidakpastian 95%. Kalau garis menyentuh 50%, hasilnya belum bisa dibedakan dari kebetulan.</p>
+    </figcaption>
+    <div class="panels" id="accuracy"></div>
+    <p class="note">15m, 1h, dan 4h adalah jarak waktu setelah rilis. NFP dan pengangguran keluar di laporan yang sama, jadi 24 kombinasi ini tidak sepenuhnya terpisah satu sama lain. <span id="zmax"></span></p>
+    <details><summary>Lihat semua angka dalam tabel</summary><div class="scroll"><table id="table"></table></div></details>
+  </figure>
+</header>
+
+<section class="band tint" id="simulator">
+  <h2>Coba aturannya</h2>
+  <p class="intro">Masukkan angka baru dan angka pembanding. Aturan di bawah sama dengan yang dipakai programnya, tanpa AI. Contoh awal adalah rilis NFP 4 September 2026.</p>
+  <div class="sim">
+    <form id="form">
+      <label for="indicator">Data yang rilis</label>
+      <select id="indicator"></select>
+      <div class="pair">
+        <div><label for="actual">Angka baru <span class="unit"></span></label><input id="actual" type="number" step="any" inputmode="decimal"></div>
+        <div><label for="previous">Pembanding <span class="unit"></span></label><input id="previous" type="number" step="any" inputmode="decimal"></div>
+      </div>
+      <p class="label">Isi cepat dari rilis yang tercatat</p>
+      <div class="presets" id="presets"></div>
+    </form>
+    <div class="out" aria-live="polite">
+      <p class="verdict" id="verdict"></p>
+      <p id="why"></p>
+      <div class="zones" id="zones" aria-hidden="true"></div>
+      <p class="proof" id="proof"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Yang terukur adalah besar geraknya</h2>
+  <p class="intro">Rata-rata perubahan harga setelah rilis, tanpa melihat arah. Ini berguna untuk menentukan jarak aman, bukan untuk menebak naik atau turun.</p>
+  <div class="panels" id="moves"></div>
+  <p class="note">Belum dibandingkan dengan jam biasa tanpa rilis, jadi angka ini belum membuktikan bahwa rilisnya yang menggerakkan harga.</p>
+</section>
+
+<section class="band tint">
+  <h2>Dua rilis yang sempat tercatat</h2>
+  <p class="intro">Dua contoh terlalu sedikit untuk menilai apa pun. Aturan projectnya sendiri meminta minimal 30 sebelum angka live dianggap berarti.</p>
+  <div class="events" id="events"></div>
+</section>
+
+<section class="band">
+  <h2>Cara kerjanya</h2>
+  <ol class="flow">
+    <li><b>Jadwal</b>Tanggal rilis resmi disimpan dan dicek. Ada peringatan kalau tanggal ke depan hampir habis.</li>
+    <li><b>Angka</b>CPI, PPI, dan NFP diambil langsung dari BLS. Data lain dan cadangannya dari FRED.</li>
+    <li><b>Selisih</b>Angka baru dikurangi angka sebelumnya. Perkiraan pasar tidak tersedia gratis.</li>
+    <li><b>Aturan</b>Tabel tetap mengubah selisih menjadi bias. Data tidak lengkap berarti tidak ada bias.</li>
+    <li><b>Bukti</b>Setiap bias membawa akurasi terukurnya, termasuk saat hasilnya mengecewakan.</li>
+    <li><b>Telegram</b>Pesan dikirim hanya saat ada rilis baru. Satu rilis, satu pesan.</li>
+  </ol>
+</section>
+
+<section class="band tint">
+  <h2 id="calhead">Jadwal rilis 2026</h2>
+  <p class="intro" id="calnote"></p>
+  <div id="calendar"></div>
+</section>
+
+<section class="band">
+  <h2>Status dan batasnya</h2>
+  <div class="status">
+    <div><h3>Sudah jalan</h3><ul>
+      <li>Pemantauan hasil CPI, PPI, NFP, pengangguran, dan GDP.</li>
+      <li>Revisi GDP dicatat sebagai revisi, bukan rilis baru.</li>
+      <li>112 dari 112 tes otomatis lulus saat dijalankan 30 Desember 2026.</li>
+    </ul></div>
+    <div><h3>Belum ada</h3><ul>
+      <li>Hasil keputusan FOMC belum diproses. Baru jadwalnya yang tersimpan.</li>
+      <li>Batas angka di tabel aturan masih perkiraan awal, belum disetel dari backtest.</li>
+      <li>Pembandingnya angka sebelumnya, bukan perkiraan pasar. Hasil terhadap perkiraan pasar bisa berbeda.</li>
+      <li>Penjadwal otomatis tidak ada di repo.</li>
+    </ul></div>
+  </div>
+</section>
+
+<footer class="band">
+  <p>Sumber: <code>data/calibration.json</code> (dibuat <span id="calgen"></span>), <code>data/live_events.jsonl</code>, <code>src/rule_engine.py</code>, dan <code>src/calendar.py</code> di repo NewsAgent. Harga dari Binance, tanggal rilis dari FRED. Bukan saran investasi.</p>
+</footer>
+<div id="tip" role="tooltip" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
