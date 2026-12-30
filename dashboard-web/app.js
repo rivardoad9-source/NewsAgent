@@ -40,6 +40,7 @@
   };
   window.macroai = { verdict, history };
 
+  const note = { bls: "loading", px: "" };
   let S = D.saved.series, pick = "NFP", fedPick = D.fed.readings.length - 1;
 
   // ---------- Calendar ----------
@@ -50,27 +51,52 @@
   };
   const all = Object.entries(D.dates).flatMap(([k, v]) => v.map((d) => ({ k, t: k === "FOMC" ? nyToUtc(d, 14, 0) : nyToUtc(d, 8, 30) }))).sort((a, b) => a.t - b.t);
   const when = (t) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  let shown = null;
+  const DAYS = 42, DAY = 864e5, BRIEF = { CPI: "Consumer prices", PPI: "Producer prices", NFP: "Jobs report", GDP: "GDP", FOMC: "Fed decision" };
+  let sel = null, runwayDay = "";
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const reaction = (k) => {
+    if (k === "FOMC") { const m = D.fed.meetings.at(-1).move.BTC["15m"]; return [`<i>Bitcoin</i> ${m < 0 ? "fell" : "rose"} ${Math.abs(m).toFixed(2)}%`, "<i>after the last one.</i>", "The move is the first 15 minutes after the December 9 statement."]; }
+    const m = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === "15m");
+    if (!m) return ["<i>No market history</i>", "<i>recorded yet.</i>", ""];
+    return ["<i>Bitcoin usually</i>", `<i>moves</i> ${m.move.toFixed(2)}%<i>,</i>`, "The move is the average for the first 15 minutes, up or down, since 2019.", `${(m.move / D.normalDay.BTC["15m"].mean).toFixed(1)} times <i>normal.</i>`];
+  };
+  const runway = (left) => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const list = left.filter((e) => e.t - today < DAYS * DAY), used = {};
+    $("runway").innerHTML = Array.from({ length: DAYS + 1 }, (_, i) => `<li class="tick${new Date(+today + i * DAY).getDay() % 6 ? "" : " off"}" aria-hidden="true" style="left:${i / DAYS * 100}%"></li>`).join("") + list.map((e, i) => {
+      const x = (e.t - today) / (DAYS * DAY) * 100, end = x > 86, a = end ? x - 13 : x, b = a + 13, free = (n) => (used[n] ||= []).every(([p, q]) => b <= p || a >= q);
+      const lane = free(i % 2) ? i % 2 : free(1 - i % 2) ? 1 - i % 2 : -1; if (lane < 0) return ""; used[lane].push([a, b]);
+      return `<li class="ev ${lane ? "down" : "up"}${end ? " end" : ""}" style="left:${x}%"><button type="button" data-t="${e.t}" data-k="${e.k}" aria-pressed="false"><b>${BRIEF[e.k]}</b><span>${new Date(e.t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></button></li>`;
+    }).join("");
+  };
   const clock = () => {
-    const left = all.filter((e) => e.t > Date.now()), n = left[0];
-    if (!n) { $("nextName").textContent = "No dates left on the calendar"; $("count").textContent = ""; $("nextWhen").textContent = "Next year's dates need to be added."; $("upcoming").replaceChildren(); return; }
-    const s = Math.floor((n.t - Date.now()) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    const c = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; if ($("count").textContent !== c) $("count").textContent = c;
-    if (shown === n) return; shown = n;
-    $("nextName").textContent = `Next: ${EVENT[n.k]}`;
-    $("nextWhen").textContent = `${when(n.t)}, your time. ${n.k === "FOMC" ? "2:00 p.m." : "8:30 a.m."} in New York.`;
-    $("upcoming").innerHTML = left.slice(1, 6).map((e) => `<li>${EVENT[e.k]}<span>${when(e.t)}</span></li>`).join("");
+    const left = all.filter((e) => e.t > Date.now());
+    if (!left.length) { $("line").textContent = "No dates left on the calendar."; $("nextWhen").textContent = "Next year's dates need to be added."; $("runway").replaceChildren(); return; }
+    if (!sel || sel.t <= Date.now()) sel = left[0];
+    const s = Math.floor((sel.t - Date.now()) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    const c = d ? `${plural(d, "day")}, ${plural(h, "hour")}` : h ? `${plural(h, "hour")}, ${plural(m, "minute")}` : `${m}m ${s % 60}s`, r = reaction(sel.k);
+    const html = `<span>${BRIEF[sel.k]} <i>in</i></span><span>${c}<i>.</i></span><span>${r[0]}</span><span>${r[1]}</span>${r[3] ? `<span>${r[3]}</span>` : ""}`;
+    if ($("line").dataset.now !== html) { $("line").dataset.now = html; $("line").innerHTML = html; }
+    $("nextWhen").textContent = `${when(sel.t)}, your time (${sel.k === "FOMC" ? "2:00 p.m." : "8:30 a.m."} in New York). ${r[2]}`;
+    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); }
+    $("runway").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.t) === sel.t && b.dataset.k === sel.k)));
+  };
+  $("runway").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    sel = all.find((x) => x.t === Number(b.dataset.t) && x.k === b.dataset.k); clock();
+    $("line").getAnimations?.().forEach((a) => a.cancel()); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) $("line").animate([{ opacity: 0.2 }, { opacity: 1 }], 220);
+    if (IND[sel.k]) { pick = sel.k; tiles(); detail(); }
   };
 
   // ---------- Tiles ----------
   const tiles = () => {
-    const last = D.fed.meetings.at(-1), read = D.fed.readings.at(-1);
     $("tiles").innerHTML = Object.keys(IND).map((k) => {
-      const h = headline(k);
-      return `<button type="button" data-k="${k}" aria-pressed="${pick === k}"><b>${IND[k].name}</b><span class="v">${h.now === undefined ? "n/a" : fmt(k, h.now)}</span><span class="s">${month(h.period)}${h.before === undefined ? "" : `, was ${fmt(k, h.before)}`}</span>${chip(verdict(k, h.now, h.before))}</button>`;
-    }).join("") + `<button type="button" data-k="FED" aria-pressed="${pick === "FED"}"><b>Fed rate</b><span class="v">${last.rate.split(" to ")[1]}%</span><span class="s">upper limit, ${last.action.toLowerCase()} ${new Date(last.date + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>${chip(`AI: ${read.overall}`)}</button>`;
+      const h = headline(k), v = verdict(k, h.now, h.before);
+      return `<button type="button" data-k="${k}" aria-pressed="${pick === k}"><span>${IND[k].name}</span><b>${h.now === undefined ? "n/a" : fmt(k, h.now)}</b><small>${{ BULLISH: "▲ Bullish", BEARISH: "▼ Bearish", NEUTRAL: "Neutral" }[v] || "No bias"}</small></button>`;
+    }).join("");
+    $("numSeg").innerHTML = Object.keys(IND).map((k) => `<button type="button" data-k="${k}" aria-pressed="${pick === k}">${IND[k].name}</button>`).join("");
   };
-  $("tiles").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; pick = b.dataset.k; tiles(); detail(); $("tiles").querySelector(`[data-k=${pick}]`).focus({ preventScroll: true }); };
+  ["tiles", "numSeg"].forEach((id) => { $(id).onclick = (e) => { const b = e.target.closest("button"); if (!b) return; pick = b.dataset.k; tiles(); detail(); $(id).querySelector(`[data-k=${pick}]`).focus({ preventScroll: true }); }; });
 
   // ---------- Detail ----------
   const chart = (k, pts) => {
@@ -79,27 +105,34 @@
     const X = (p) => 10 + idx(p) / n * (W - 20), Y = (x) => H - 8 - (x - a) / (b - a) * (H - 16);
     let d = "", old = null; pts.forEach(([p, x]) => { d += `${old !== null && idx(p) - old === 1 ? "L" : "M"}${X(p).toFixed(1)} ${Y(x).toFixed(1)}`; old = idx(p); });
     const bw = (W - 20) / (n + 1) * 0.62;
-    const body = bars ? pts.map(([p, x]) => `<rect x="${X(p) - bw / 2}" y="${Math.min(Y(x), Y(0))}" width="${bw}" height="${Math.max(Math.abs(Y(x) - Y(0)), 1)}" fill="#fff"/>`).join("") + `<path d="M0 ${Y(0)}H${W}" stroke="#777"/>`
-      : `<path d="${d}" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M${X(pts.at(-1)[0]).toFixed(1)} ${Y(pts.at(-1)[1]).toFixed(1)}h.01" stroke="#fff" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-    return { svg: `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${IND[k].name}, ${month(pts[0][0])} to ${month(pts.at(-1)[0])}. Latest ${fmt(k, pts.at(-1)[1])}.">${body}<path class="cur" stroke="#fff" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>`, X, W };
+    const body = bars ? pts.map(([p, x]) => `<rect x="${X(p) - bw / 2}" y="${Math.min(Y(x), Y(0))}" width="${bw}" height="${Math.max(Math.abs(Y(x) - Y(0)), 1)}" fill="currentColor"/>`).join("") + `<path d="M0 ${Y(0)}H${W}" stroke="#8a8a8a"/>`
+      : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M${X(pts.at(-1)[0]).toFixed(1)} ${Y(pts.at(-1)[1]).toFixed(1)}h.01" stroke="currentColor" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    const mid = (lo + hi) / 2, marks = bars && lo < 0 ? [hi, 0, lo] : [hi, mid, lo];
+    const grid = marks.map((x) => `<span style="top:${Y(x) / H * 100}%">${fmt(k, x)}</span>`).join("");
+    return { svg: `<div class="plot"><div class="grid" aria-hidden="true">${grid}</div><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${IND[k].name}, ${month(pts[0][0])} to ${month(pts.at(-1)[0])}. Latest ${fmt(k, pts.at(-1)[1])}.">${body}<path class="cur" stroke="currentColor" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg></div>`, X, W };
   };
   const moves = (k) => {
     const key = k === "UNEMPLOYMENT" ? "NFP" : k, c = D.calibration.combos.filter((x) => x.indicator === key), top = Math.max(...c.map((x) => x.move), ...Object.values(D.normalDay).flatMap((a) => Object.values(a).map((x) => x.mean)));
     const T = { "15m": "15 min", "1h": "1 hour", "4h": "4 hours" }, x0 = c.find((x) => x.asset === "BTC" && x.horizon === "15m"), r = x0.move / D.normalDay.BTC["15m"].mean;
-    return `<div class="full"><h3>${r >= 1.5 ? `Bitcoin moves ${r.toFixed(1)} times a normal morning in the first 15 minutes` : "The market barely reacts more than on a normal morning"}</h3><p class="dim">Average size of the move after ${key === "NFP" ? "the jobs report" : IND[key].short}, up or down, against every weekday at the same time since 2019.</p><div class="moves">${["BTC", "ETH"].map((a) => `<div><b>${a === "BTC" ? "Bitcoin" : "Ethereum"}</b>${["15m", "1h", "4h"].map((h) => { const m = c.find((x) => x.asset === a && x.horizon === h).move, z = D.normalDay[a][h].mean; return `<div class="mv"><span>${T[h]}</span><span class="bars"><i style="width:${m / top * 100}%"></i><i style="width:${z / top * 100}%"></i></span><b>${m.toFixed(2)}% (${(m / z).toFixed(1)}×)</b></div>`; }).join("")}</div>`).join("")}</div><p class="key"><span><i class="bull"></i>Release day</span><span><i></i>Normal weekday</span></p></div>`;
+    return `<div><h3>${r >= 1.5 ? `Bitcoin moves ${r.toFixed(1)} times a normal morning in the first 15 minutes` : "The market barely reacts more than on a normal morning"}</h3><p class="dim">Average size of the move after ${key === "NFP" ? "the jobs report" : IND[key].short}, up or down, against every weekday at the same time since 2019.</p><div class="moves">${["BTC", "ETH"].map((a) => `<div><b>${a === "BTC" ? "Bitcoin" : "Ethereum"}</b>${["15m", "1h", "4h"].map((h) => { const m = c.find((x) => x.asset === a && x.horizon === h).move, z = D.normalDay[a][h].mean; return `<div class="mv"><span>${T[h]}</span><span class="bars"><i style="width:${m / top * 100}%"></i><i style="width:${z / top * 100}%"></i></span><b>${m.toFixed(2)}% (${(m / z).toFixed(1)}×)</b></div>`; }).join("")}</div>`).join("")}</div><p class="key"><span><i class="bull"></i>Release day</span><span><i></i>Normal weekday</span></p></div>`;
   };
   const detail = () => {
-    if (pick === "FED") return fedDetail();
     const k = pick, h = headline(k), pts = history(k, S[k]).slice(-24), r = D.rules[k], sp = IND[k].span, c = chart(k, pts), base = h.now, unit = k === "NFP" ? "thousand" : "%";
     const why = h.before === undefined ? `<p class="dim">No bias this month. The number for ${month(shift(h.prevPeriod, -12), true)} was never published because of the US government shutdown, so ${month(h.prevPeriod, true)} has no yearly change to compare with.</p>` : "";
     const cut = r.shape === "BANDED" ? [[-sp, r.band[0], "bear"], [r.band[0], -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, r.band[1], "bull"], [r.band[1], sp, "bear"]] : [[-sp, -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, sp, "bear"]];
     const next = month(shift(h.period, 1), true).split(" ")[0];
-    $("detail").innerHTML = `<div><h3>${IND[k].name}, last two years</h3><p class="read dim" id="read"></p>${c.svg}<div class="ends"><span>${month(pts[0][0])}</span><span>${month(pts.at(-1)[0])}</span></div>${why}</div>
-      <div><h3>What if ${next} comes in at</h3><div class="what"><input id="guess" type="number" step="${IND[k].step}" aria-label="${IND[k].name}, ${unit}"><span class="dim">${unit}</span><span id="out" aria-live="polite"></span></div>
+    const at = (d) => fmt(k, r2(base + d)), cuts = r.shape === "BANDED"
+      ? `<li><b>Bullish</b> from ${at(r.band[0])} to ${at(-r.buffer)}, or ${at(r.buffer)} to ${at(r.band[1])}</li><li><b>Bearish</b> below ${at(r.band[0])} or above ${at(r.band[1])}</li>`
+      : `<li><b>Bullish</b> below ${at(-r.buffer)}</li><li><b>Bearish</b> above ${at(r.buffer)}</li>`;
+    const ev = k === "UNEMPLOYMENT" ? "NFP" : k, nx = all.find((e) => e.k === ev && e.t > Date.now()), mv = D.calibration.combos.find((x) => x.indicator === ev && x.asset === "BTC" && x.horizon === "15m").move, isLive = note.bls === "live";
+    $("now").innerHTML = `<div class="nowTop"><h3>${IND[k].name}</h3><span class="tag${isLive ? "" : " off"}">${isLive ? "Live" : "Saved"}</span></div><p class="big">${fmt(k, h.now)}</p><p class="dim" id="read"></p>${c.svg}<div class="ends"><span>${month(pts[0][0])}</span><span>${month(pts.at(-1)[0])}</span></div>
+      <dl class="facts"><div><dt>Bias</dt><dd>${chip(verdict(k, h.now, h.before))}</dd></div><div><dt>Usual Bitcoin move</dt><dd>${mv.toFixed(2)}%</dd></div><div><dt>Next number</dt><dd>${nx ? new Date(nx.t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Not set"}</dd></div></dl>`;
+    $("askHead").textContent = `What would change the bias on ${{ CPI: "consumer prices", PPI: "producer prices", NFP: "new jobs", UNEMPLOYMENT: "unemployment" }[k]}?`;
+    $("detail").innerHTML = `<div><h3>If ${next} comes in at</h3><div class="what"><input id="guess" type="number" step="${IND[k].step}" aria-label="${IND[k].name}, ${unit}"><span class="dim">${unit}</span><span id="out" aria-live="polite"></span></div>
       <div class="strip" aria-hidden="true">${cut.map(([a, b, x]) => `<i class="${x}" style="width:${(b - a) / (2 * sp) * 100}%"></i>`).join("")}</div><input id="slide" type="range" min="${-sp}" max="${sp}" step="${IND[k].step}" aria-label="Change from the latest number">
-      <p class="key"><span><i class="bull"></i>Bullish</span><span><i></i>Neutral</span><span><i class="bear"></i>Bearish</span></p><p class="dim" id="say" style="margin-top:12px"></p></div>${moves(k)}`;
-    const idle = `${month(h.period)}: ${fmt(k, h.now)}, ${IND[k].note}`; $("read").textContent = idle;
-    const svg = $("detail").querySelector("svg"), cur = svg.querySelector(".cur");
+      <p class="key"><span><i class="bull"></i>Bullish</span><span><i></i>Neutral</span><span><i class="bear"></i>Bearish</span></p><p id="say"></p><ul class="cuts">${cuts}</ul>${why}</div>${moves(k)}`;
+    const idle = `${month(h.period)}${h.before === undefined ? "" : `, was ${fmt(k, h.before)}`}. ${IND[k].note[0].toUpperCase()}${IND[k].note.slice(1)}.`; $("read").textContent = idle;
+    const svg = $("now").querySelector("svg"), cur = svg.querySelector(".cur");
     svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * c.W, p = pts.reduce((m, q) => Math.abs(c.X(q[0]) - x) < Math.abs(c.X(m[0]) - x) ? q : m); cur.setAttribute("d", `M${c.X(p[0])} 0V210`); $("read").textContent = `${month(p[0])}: ${fmt(k, p[1])}`; };
     svg.onpointerleave = () => { cur.removeAttribute("d"); $("read").textContent = idle; };
     const g = $("guess"), s = $("slide");
@@ -112,23 +145,35 @@
     s.oninput = () => { const v = r2(base + Number(s.value)); g.value = v; show(v); };
     s.value = 0; g.value = base; show(base);
   };
-  const fedDetail = () => {
+  const fed = () => {
     const f = D.fed.readings[fedPick], m = D.fed.meetings.find((x) => x.date === f.date), day = (d) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric" }), sg = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)}%`;
-    $("detail").innerHTML = `<div class="full" style="border:0"><div class="seg" role="group" aria-label="Fed meeting">${D.fed.readings.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === fedPick}">${day(x.date)}</button>`).join("")}</div></div>
-      <div><h3>What changed since ${day(f.vs)}</h3><p class="dim">${m.action === "Held" ? "Held at" : `${esc(m.action)} to`} ${m.rate}%. Vote ${m.vote}.</p><p class="diff">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p></div>
-      <div><h3>AI reading: ${f.overall}</h3><p>${esc(f.summary)}</p><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q>${esc(p.quote)}</q></li>`).join("")}</ul><p class="dim">Read by ${D.fed.reader} on 30 December 2026. Firmer means leaning toward higher rates. This does not feed the rule-based bias.</p></div>
-      <div class="full"><h3>Market after the statement</h3><p class="dim">Bitcoin ${sg(m.move.BTC["15m"])} in 15 minutes, ${sg(m.move.BTC["1h"])} in 1 hour, ${sg(m.move.BTC["4h"])} in 4 hours. Ethereum ${sg(m.move.ETH["15m"])}, ${sg(m.move.ETH["1h"])}, ${sg(m.move.ETH["4h"])}. One meeting shows what happened, not why.</p></div>`;
-    $("detail").querySelector(".seg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; fedPick = Number(b.dataset.i); fedDetail(); $("detail").querySelector(`[data-i="${fedPick}"]`).focus(); };
+    $("fedHead").textContent = `The Fed ${m.action === "Held" ? "held its rate at" : `${m.action.toLowerCase()} its rate to`} ${m.rate}%. AI reading: ${f.overall.toLowerCase()}.`;
+    $("fedSeg").innerHTML = D.fed.readings.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === fedPick}">${day(x.date)}</button>`).join("");
+    $("fedBody").innerHTML = `<div><h3>What changed since ${day(f.vs)}</h3><p class="diff">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p>
+      <p class="key"><span><del>Removed</del></span><span><ins>Added</ins></span></p></div>
+      <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q>${esc(p.quote)}</q></li>`).join("")}</ul>
+      <p class="dim">Vote ${m.vote}. Bitcoin moved ${sg(m.move.BTC["15m"])} in 15 minutes and ${sg(m.move.BTC["4h"])} in 4 hours after the statement. Read by ${D.fed.reader} on 30 December 2026. Firmer means leaning toward higher rates.</p></div>`;
   };
+  $("fedSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; fedPick = Number(b.dataset.i); fed(); $("fedSeg").querySelector(`[data-i="${fedPick}"]`).focus(); };
+  fed();
 
   // ---------- Proof and alerts ----------
   const cb = D.calibration.combos, rates = cb.map((c) => c.rate);
-  $("proofText").textContent = `Tested on releases since 2019, the bias matched the market's direction ${Math.min(...rates)}% to ${Math.max(...rates)}% of the time. A coin flip gives 50%, and every range below includes it. The size of the move is the useful part.`;
-  $("proof").innerHTML = ["BTC", "ETH"].map((a) => `<div><h3>${a === "BTC" ? "Bitcoin" : "Ethereum"}</h3>${cb.filter((c) => c.asset === a).map((c) => { const at = (x) => Math.max(0, Math.min(100, (x - 20) / 60 * 100)), l = at(c.rate - 1.96 * c.se), r = at(c.rate + 1.96 * c.se); return `<div class="pr"><span>${{ CPI: "CPI", PPI: "PPI", NFP: "New jobs", UNEMPLOYMENT: "Unemp." }[c.indicator]}, ${c.horizon}</span><span class="ax"><i class="ci" style="left:${l}%;width:${r - l}%"></i><i class="pt" style="left:${at(c.rate)}%"></i></span><span>${c.rate.toFixed(1)}%</span></div>`; }).join("")}</div>`).join("");
+  $("proofText").textContent = `Tested on releases since 2019, the bias matched the market's direction ${Math.min(...rates)}% to ${Math.max(...rates)}% of the time. A coin flip gives 50%, and the 95% range of every test includes it. The size of the move is the useful part.`;
+  const SHORT = { CPI: "CPI", PPI: "PPI", NFP: "New jobs", UNEMPLOYMENT: "Unemployment" }, COIN = { BTC: "Bitcoin", ETH: "Ethereum" }, lo = 35, hi = 65, pos = (x) => (x - lo) / (hi - lo) * 100;
+  $("swarm").innerHTML = ["BTC", "ETH"].map((a) => {
+    const put = [], dots = cb.map((c, i) => ({ ...c, i })).filter((c) => c.asset === a).sort((x, y) => Math.abs(x.rate - 50) - Math.abs(y.rate - 50)).map((c) => {
+      let l = 0; while (put.some((q) => q.l === l && Math.abs(q.r - c.rate) < 1.7)) l = l > 0 ? -l : 1 - l; put.push({ l, r: c.rate });
+      return `<i data-i="${c.i}" style="left:${pos(c.rate)}%;top:calc(50% + ${l * 20}px)"></i>`;
+    }).join("");
+    return `<div class="lane"><b>${COIN[a]}</b><div class="field">${dots}</div></div>`;
+  }).join("") + `<div class="lane axis" aria-hidden="true"><b></b><div class="field">${[40, 50, 60].map((x) => `<span style="left:${pos(x)}%">${x}%${x === 50 ? " coin flip" : ""}</span>`).join("")}</div></div>`;
+  const idleDot = "Each dot is one test: one release type, one coin, one time window. Point at a dot for its result."; $("dotRead").textContent = idleDot;
+  $("swarm").onpointerover = (e) => { const c = cb[e.target.dataset?.i]; $("swarm").querySelector(".on")?.classList.remove("on"); if (!c) { $("dotRead").textContent = idleDot; return; } e.target.classList.add("on"); $("dotRead").textContent = `${SHORT[c.indicator]}, ${COIN[c.asset]}, ${c.horizon} after release: right ${c.rate.toFixed(1)}% of ${c.n} times.`; };
+  $("proofTable").innerHTML = `<thead><tr><th>Release</th><th>Coin</th><th>Window</th><th>Right</th><th>95% range</th><th>Tests</th></tr></thead><tbody>${cb.map((c) => `<tr><td>${SHORT[c.indicator]}</td><td>${c.asset}</td><td>${c.horizon}</td><td>${c.rate.toFixed(1)}%</td><td>${(c.rate - 1.96 * c.se).toFixed(0)} to ${(c.rate + 1.96 * c.se).toFixed(0)}%</td><td>${c.n}</td></tr>`).join("")}</tbody>`;
   $("alerts").innerHTML = D.events.map((e) => { const m = e.moves["BTC/USD"], x = Object.entries(m).filter(([, v]) => v !== null).map(([h, v]) => `${v.toFixed(2).replace("-", "−")}% in ${h}`).join(", "); return `<div class="al"><p><b>${IND[e.indicator].name}, ${new Date(e.release_utc).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}</b></p><p class="dim">${fmt(e.indicator, e.actual)}, was ${fmt(e.indicator, e.previous)}. Bitcoin ${x}.</p><p style="margin-top:10px">${chip(e.verdict)}</p></div>`; }).join("");
 
   // ---------- Live data, saved data as the fallback ----------
-  const note = { bls: "loading", px: "" };
   const status = () => { $("status").textContent = (note.bls === "live" ? "Numbers live from BLS" : note.bls === "loading" ? "Loading live numbers" : `Saved numbers from ${new Date(D.saved.saved + "T12:00Z").toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}, live source unavailable`) + (note.px ? `. ${note.px}` : ""); };
   const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
   const parse = (j) => { if (j.status !== "REQUEST_SUCCEEDED") throw Error("BLS"); const o = j.Results.series[0].data.filter((x) => /^M(0[1-9]|1[0-2])$/.test(x.period) && Number.isFinite(parseFloat(x.value))).map((x) => [`${x.year}-${x.period.slice(1)}`, parseFloat(x.value)]); if (o.length < 26) throw Error("short"); return o; };
@@ -150,7 +195,7 @@
     } catch { note.px = "Prices unavailable"; if ($("prices").childElementCount) note.px = "Prices are not updating"; }
     status();
   };
-  clock(); setInterval(clock, 1000); if (shown) pick = { FOMC: "FED", GDP: "NFP" }[shown.k] || shown.k; tiles(); detail(); status();
+  clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); status();
   live().then(() => { status(); if (note.bls === "live") { tiles(); detail(); } });
   prices(); setInterval(prices, 60000);
 })();

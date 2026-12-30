@@ -1,6 +1,6 @@
 // Built by build_data.py. Do not edit by hand.
 window.MACROAI_DATA = {
- "builtAt": "2026-12-30T16:05+00:00",
+ "builtAt": "2026-12-30T16:21+00:00",
  "calibration": {
   "period": "2019-01-01 s/d 2026-09-07",
   "combos": [

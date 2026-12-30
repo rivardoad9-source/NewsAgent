@@ -1,6 +1,6 @@
 # MacroAI web dashboard
 
-A black and white page that shows the next US release, the latest numbers with their rule-based bias, a what-if tool, the size of past market moves against a normal weekday, and an AI comparison of Fed statements.
+A white page in black and grey that shows the next US release, the latest numbers with their rule-based bias, a what-if tool, the size of past market moves against a normal weekday, and an AI comparison of Fed statements.
 
 Open `index.html`. No build step or key is needed. `dashboard.py` (Streamlit) is a separate tool.
 
@@ -21,6 +21,6 @@ After changing an input, run `python dashboard-web/build_data.py`. It stops when
 
 1. `verdict()` in `app.js` copies `get_verdict()` in `src/rule_engine.py`. Change both.
 2. New Fed statements are added by hand for now.
-3. BLS limits requests without a key. If it refuses, the page shows the saved numbers.
+3. BLS allows about 25 requests a day per network without a key, and a first visit uses four. After that the page shows the saved numbers and says so.
 4. The 2027 dates are used by this page only. `src/calendar.py` still ends in December 2026.
 5. This repo is public. Keep keys and chat IDs out of `input/`.
