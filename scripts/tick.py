@@ -46,7 +46,12 @@ from src import bls_fast_release  # noqa: E402
 from src import revision  # noqa: E402
 from src.action import get_stats  # noqa: E402
 from src.providers import binance, fred  # noqa: E402
-from src.rule_engine import INDICATOR_TABLE, VerdictResult, get_verdict  # noqa: E402
+from src.rule_engine import (  # noqa: E402
+    BASELINE_PREVIOUS,
+    INDICATOR_TABLE,
+    VerdictResult,
+    get_verdict,
+)
 
 DATA_DIR = ROOT / "data"
 STATE_FILE = DATA_DIR / "live_state.json"
@@ -259,7 +264,7 @@ def process_indicator(indicator: str, state: dict, dry_run: bool, force: bool = 
         }
 
     delta = float(actual) - float(previous)
-    verdict: VerdictResult = get_verdict(indicator, delta)
+    verdict: VerdictResult = get_verdict(indicator, delta, baseline=BASELINE_PREVIOUS)
     display = verdict.display_bias if verdict.verdict is not None else "NO_VERDICT"
 
     release_utc, wib_hhmm, rel_iso = _release_moment(indicator, obs_str)
@@ -372,7 +377,7 @@ def process_revision_aware(indicator: str, state: dict, dry_run: bool, force: bo
         return {"indicator": indicator, "action": "idle", "reason": f"obs {obs_str} nilai {actual} sudah tercatat"}
 
     delta = float(actual) - float(previous)
-    verdict: VerdictResult = get_verdict(indicator, delta)
+    verdict: VerdictResult = get_verdict(indicator, delta, baseline=BASELINE_PREVIOUS)
     display = verdict.display_bias if verdict.verdict is not None else "NO_VERDICT"
     release_utc, wib_hhmm, rel_iso = _scheduled_release_moment(indicator, obs_str)
 
@@ -478,7 +483,7 @@ def process_fast_release(indicator: str, state: dict, dry_run: bool) -> dict:
     wib_hhmm = release_utc.astimezone(WIB).strftime("%H:%M")
 
     delta = float(headline["delta"])
-    verdict: VerdictResult = get_verdict(indicator, delta)
+    verdict: VerdictResult = get_verdict(indicator, delta, baseline=BASELINE_PREVIOUS)
     display = verdict.display_bias if verdict.verdict is not None else "NO_VERDICT"
 
     moves = {}

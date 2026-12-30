@@ -184,6 +184,10 @@ INDICATOR_TABLE = {
 
 SUPPORTED_EVENTS = tuple(INDICATOR_TABLE.keys())
 
+# Pembanding yang mungkin untuk Actual (lihat `get_verdict`).
+BASELINE_CONSENSUS = "consensus"
+BASELINE_PREVIOUS = "rilis sebelumnya"
+
 
 # ---------------------------------------------------------------------------
 # Hasil
@@ -260,9 +264,14 @@ def _incomplete(missing, reason) -> VerdictResult:
     )
 
 
-def get_verdict(event_type, surprise_delta) -> VerdictResult:
+def get_verdict(event_type, surprise_delta, baseline: str = BASELINE_CONSENSUS) -> VerdictResult:
     """
     Menentukan Final Bias untuk satu indikator.
+
+    `baseline` menyebut angka apa yang dibandingkan dengan Actual. Ia hanya mengubah
+    KALIMAT rationale, tidak pernah verdict. Jalur live tidak punya consensus dan memakai
+    rilis sebelumnya, jadi ia wajib mengirim `BASELINE_PREVIOUS`: tanpa itu alert berbunyi
+    "di atas consensus" untuk angka yang tidak pernah dibandingkan dengan consensus.
 
     Fail-safe: jika `event_type` tidak dikenal atau `surprise_delta` bernilai
     None, engine TIDAK menebak dan TIDAK mengembalikan NEUTRAL. Ia mengembalikan
@@ -291,6 +300,10 @@ def get_verdict(event_type, surprise_delta) -> VerdictResult:
 
     delta = float(surprise_delta)
     shown = spec.format_delta(delta)
+    vs_consensus = baseline == BASELINE_CONSENSUS
+    delta_name = "Surprise Delta" if vs_consensus else f"Selisih vs {baseline}"
+    than_expected = " dari perkiraan" if vs_consensus else ""
+    in_line = "sesuai ekspektasi pasar" if vs_consensus else f"hampir sama dengan {baseline}"
 
     # In-line dengan ekspektasi -> NEUTRAL yang sah (bukan kegagalan sistem).
     if abs(delta) <= spec.neutral_buffer:
@@ -301,9 +314,9 @@ def get_verdict(event_type, surprise_delta) -> VerdictResult:
             surprise_delta=delta,
             mapping_shape=spec.shape,
             rationale=(
-                f"Surprise Delta {shown} berada dalam neutral buffer "
-                f"+/-{spec.format_level(spec.neutral_buffer)}. Rilis sesuai "
-                f"ekspektasi pasar; risiko whipsaw tinggi."
+                f"{delta_name} {shown} berada dalam neutral buffer "
+                f"+/-{spec.format_level(spec.neutral_buffer)}. Rilis "
+                f"{in_line}; risiko whipsaw tinggi."
             ),
             notes=[] if spec.calibrated else ["Neutral buffer belum terkalibrasi backtest."],
         )
@@ -312,15 +325,15 @@ def get_verdict(event_type, surprise_delta) -> VerdictResult:
         if delta < 0:
             verdict = Verdict.BULLISH
             reason = (
-                f"Actual di bawah consensus ({shown}) menandakan tekanan harga lebih "
-                f"rendah dari perkiraan. Ekspektasi kebijakan bergeser dovish: DXY dan "
+                f"Actual di bawah {baseline} ({shown}) menandakan tekanan harga lebih "
+                f"rendah{than_expected}. Ekspektasi kebijakan bergeser dovish: DXY dan "
                 f"US 10Y cenderung melemah, likuiditas ke risk assets menguat."
             )
         else:
             verdict = Verdict.BEARISH
             reason = (
-                f"Actual di atas consensus ({shown}) menandakan inflasi lebih persisten "
-                f"dari perkiraan. Ekspektasi bergeser hawkish: DXY dan US 10Y cenderung "
+                f"Actual di atas {baseline} ({shown}) menandakan inflasi lebih persisten"
+                f"{than_expected}. Ekspektasi bergeser hawkish: DXY dan US 10Y cenderung "
                 f"menguat, tekanan risk-off pada aset berisiko."
             )
     else:  # BANDED
@@ -328,21 +341,21 @@ def get_verdict(event_type, surprise_delta) -> VerdictResult:
         if delta > high:
             verdict = Verdict.BEARISH
             reason = (
-                f"Surprise Delta {shown} melewati batas atas band "
+                f"{delta_name} {shown} melewati batas atas band "
                 f"({spec.format_level(high)}). Data terlalu kuat memicu repricing "
                 f"hawkish - yield naik, risk assets tertekan meski ekonomi solid."
             )
         elif delta < low:
             verdict = Verdict.BEARISH
             reason = (
-                f"Surprise Delta {shown} jatuh di bawah batas bawah band "
+                f"{delta_name} {shown} jatuh di bawah batas bawah band "
                 f"({spec.format_level(low)}). Pelemahan sebesar ini dibaca sebagai "
                 f"sinyal resesi, bukan sebagai alasan pelonggaran - risk-off."
             )
         else:
             verdict = Verdict.BULLISH
             reason = (
-                f"Surprise Delta {shown} berada di zona goldilocks "
+                f"{delta_name} {shown} berada di zona goldilocks "
                 f"({spec.format_level(low)} s/d {spec.format_level(high)}): cukup "
                 f"melunak untuk mendukung pelonggaran, belum cukup lemah untuk memicu "
                 f"kekhawatiran resesi."

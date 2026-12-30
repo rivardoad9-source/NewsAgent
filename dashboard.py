@@ -236,9 +236,9 @@ NOW_UTC = datetime.now(timezone.utc)
 @st.cache_data
 def load_calendar() -> pd.DataFrame:
     """
-    Kalender CONTOH (tanggal jadian, consensus contoh). Tidak lagi ditampilkan
-    sebagai tabel jadwal - F0 memegang jadwal nyata. Masih dipakai sebagai
-    default consensus F2, countdown ticker, dan konteks action plan.
+    Kalender CONTOH (tanggal jadian, consensus contoh). HANYA untuk nilai awal
+    kotak CONSENSUS di F2. Hitung mundur dan konteks action plan memakai jadwal
+    nyata dari `load_upcoming()`.
     """
     base = NOW_UTC.replace(hour=12, minute=30, second=0, microsecond=0)
     rows = [
@@ -283,6 +283,12 @@ def load_real_releases() -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def load_upcoming() -> list:
+    """Jadwal rilis NYATA ke depan (file jadwal resmi, lalu konstanta). Bisa kosong."""
+    return macro_calendar.upcoming()
 
 
 def load_event_log(limit: int = 8) -> pd.DataFrame:
@@ -381,6 +387,7 @@ def live_ticker() -> dict:
 
 
 def init_audit_log() -> None:
+    """Baris awal di sini CONTOH, bukan kiriman nyata; kolom DELIVERY menyebutnya."""
     if "audit_log" in st.session_state:
         return
     seed = []
@@ -397,7 +404,7 @@ def init_audit_log() -> None:
                 "consensus": consensus,
                 "surprise_delta": delta,
                 "verdict": result.display_bias,
-                "delivery": "SENT",
+                "delivery": "CONTOH (SENT)",
             }
         )
     failed = get_verdict("CPI", None)
@@ -409,7 +416,7 @@ def init_audit_log() -> None:
             "consensus": 3.0,
             "surprise_delta": None,
             "verdict": failed.display_bias,
-            "delivery": "HELD",
+            "delivery": "CONTOH (HELD)",
         }
     )
     st.session_state.audit_log = sorted(seed, key=lambda r: r["timestamp"], reverse=True)
@@ -466,6 +473,7 @@ def style_plot(fig: go.Figure) -> go.Figure:
 
 init_audit_log()
 calendar = load_calendar()
+upcoming_releases = load_upcoming()
 
 
 # ---------------------------------------------------------------------------
@@ -484,14 +492,12 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-nxt = calendar.iloc[0]
-secs = max(int((nxt["scheduled_utc"] - NOW_UTC).total_seconds()), 0)
-countdown = f"{secs // 86400}d {(secs % 86400) // 3600:02d}h {(secs % 3600) // 60:02d}m"
+countdown, next_event = macro_calendar.countdown_text(upcoming_releases, NOW_UTC)
 
 ticks = [
     f'<div class="tick-i"><span class="tick-k">NEXT RELEASE</span>'
     f'<span class="tick-v" style="color:{AMBER}">{countdown}</span>'
-    f'<span class="tick-d" style="color:{DIM}">{nxt["event_name"]}</span></div>'
+    f'<span class="tick-d" style="color:{DIM}">{next_event}</span></div>'
 ]
 for label, (price, change) in live_ticker().items():
     if price is None:
@@ -731,12 +737,12 @@ with tab1:
     # ditentukan event itu, bukan oleh tesis yang sedang dijalankan.
     upcoming_ctx = [
         {
-            "event_type": row["event_type"],
-            "event_name": row["event_name"],
-            "scheduled_utc": row["scheduled_utc"],
+            "event_type": rel.indicator,
+            "event_name": macro_calendar.EVENT_LABEL.get(rel.indicator, rel.indicator),
+            "scheduled_utc": rel.release_utc,
         }
-        for _, row in calendar.iterrows()
-        if row["scheduled_utc"] > NOW_UTC
+        for rel in upcoming_releases
+        if rel.release_utc > NOW_UTC
     ]
     plan = build_action_plan(
         event_key,
@@ -970,7 +976,7 @@ with tab3:
         "angka aktual — sehingga ia bukan fallback yang sah untuk consensus."
     )
 
-    section("SYS", "Audit Log", f"{len(st.session_state.audit_log)} baris")
+    section("SYS", "Audit Log", f"{len(st.session_state.audit_log)} baris · baris CONTOH bukan kiriman nyata")
     log = pd.DataFrame(st.session_state.audit_log).rename(
         columns={
             "timestamp": "TIMESTAMP (WIB)",
@@ -987,6 +993,10 @@ with tab3:
     log = log.astype(object).where(log.notna(), "[MISSING]").astype(str)
     st.dataframe(log, width="stretch", hide_index=True)
 
+    st.caption(
+        "Baris dengan DELIVERY berawalan CONTOH hanya data peraga supaya bentuk tabel terlihat. "
+        "Kiriman dari sesi ini muncul tanpa awalan itu."
+    )
     st.caption(
         f"Baris ber-verdict '{NO_VERDICT_DISPLAY}' menandakan Rule Engine tidak menghasilkan "
         f"keputusan, dan notifikasinya DITAHAN (HELD). Ini sengaja dibedakan dari NEUTRAL — "

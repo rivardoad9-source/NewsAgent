@@ -349,6 +349,21 @@ def upcoming(horizon_days: int = 90, now: Optional[datetime] = None) -> list[Sch
     return sorted(out, key=lambda r: r.release_utc)
 
 
+def countdown_text(releases: list[ScheduledRelease], now: datetime) -> tuple[str, str]:
+    """(hitung mundur, nama event) untuk rilis terdekat yang BELUM lewat.
+
+    Tanpa rilis terjadwal hasilnya tanda kosong plus perintah pengisi jadwal. Tidak pernah
+    tanggal contoh: hitung mundur palsu lebih buruk daripada tidak ada hitung mundur.
+    """
+    future = [r for r in releases if r.release_utc > now]
+    if not future:
+        return "—", "JADWAL KOSONG: jalankan scripts/fetch_schedule.py"
+    nxt = min(future, key=lambda r: r.release_utc)
+    secs = int((nxt.release_utc - now).total_seconds())
+    text = f"{secs // 86400}d {(secs % 86400) // 3600:02d}h {(secs % 3600) // 60:02d}m"
+    return text, EVENT_LABEL.get(nxt.indicator, nxt.indicator)
+
+
 def _to_utc(release_date: date, indicator: str) -> datetime:
     when_et = datetime.combine(
         release_date, RELEASE_TIME_ET.get(indicator, time(8, 30)), tzinfo=ET
