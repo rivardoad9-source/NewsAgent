@@ -98,7 +98,7 @@
     }).join("");
     $("numSeg").innerHTML = Object.keys(IND).map((k) => `<button type="button" data-k="${k}" aria-pressed="${pick === k}">${IND[k].name}</button>`).join("");
   };
-  ["tiles", "numSeg"].forEach((id) => { $(id).onclick = (e) => { const b = e.target.closest("button"); if (!b) return; pick = b.dataset.k; tiles(); detail(); $(id).querySelector(`[data-k=${pick}]`).focus({ preventScroll: true }); }; });
+  ["tiles", "numSeg"].forEach((id) => { $(id).onclick = (e) => { const b = e.target.closest("button"); if (!b) return; pick = b.dataset.k; const ev = pick === "UNEMPLOYMENT" ? "NFP" : pick; sel = all.find((x) => x.k === ev && x.t > Date.now()) || sel; clock(); tiles(); detail(); $(id).querySelector(`[data-k=${pick}]`).focus({ preventScroll: true }); }; });
 
   // ---------- Detail ----------
   const chart = (k, pts) => {
