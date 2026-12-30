@@ -80,7 +80,7 @@
     const html = `<span>${BRIEF[sel.k]} <i>in</i></span><span>${c}<i>.</i></span><span>${r[0]}</span><span>${r[1]}</span>${r[3] ? `<span>${r[3]}</span>` : ""}`;
     if ($("line").dataset.now !== html) { $("line").dataset.now = html; $("line").innerHTML = html; }
     $("nextWhen").textContent = `${when(sel.t)}, waktu perangkat Anda (${sel.k === "FOMC" ? "14.00" : "08.30"} di New York). ${r[2]}`;
-    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); summary(); }
+    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); summary(); calendar(); }
     $("runway").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.t) === sel.t && b.dataset.k === sel.k)));
   };
   $("runway").onclick = (e) => {
@@ -98,6 +98,40 @@
     }).join("");
     $("numSeg").innerHTML = Object.keys(IND).map((k) => `<button type="button" data-k="${k}" aria-pressed="${pick === k}">${IND[k].name}</button>`).join("");
   };
+  // ---------- Calendar: which days need care ----------
+  const size = (k, w = "15m") => { const c = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === w); return c && { move: c.move, times: c.move / D.normalDay.BTC[w].mean }; };
+  const TAG = { CPI: "CPI", PPI: "PPI", NFP: "Jobs", GDP: "GDP", FOMC: "Fed" };
+  const ABOUT = { CPI: "Angka inflasi konsumen AS.", PPI: "Angka inflasi di tingkat produsen AS.", NFP: "Jumlah lapangan kerja baru dan tingkat pengangguran AS.", GDP: "Angka pertumbuhan ekonomi AS.", FOMC: "The Fed mengumumkan suku bunga. Konferensi pers biasanya menyusul 30 menit kemudian." };
+  const careful = (k) => k === "FOMC" || (size(k)?.times ?? 0) >= 1.5;
+  const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const byDay = {}; all.forEach((e) => (byDay[dayKey(e.t)] ||= []).push(e));
+  const level = (d) => !byDay[d] ? "Clear" : byDay[d].some((e) => careful(e.k)) ? "Careful" : "Watch";
+  const jam = (t) => new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  const daftar = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")}${a.length > 2 ? "," : ""} dan ${a.at(-1)}`;
+  const thisMonth = () => dayKey(Date.now()).slice(0, 7), lastMonth = dayKey(all.at(-1).t).slice(0, 7);
+  const firstCareful = () => { const e = all.find((x) => x.t > Date.now() && careful(x.k)); return e ? dayKey(e.t) : dayKey(Date.now()); };
+  let calDay = firstCareful(), calMonth = calDay.slice(0, 7);
+  const effect = (k) => {
+    if (k === "FOMC") { const m = D.fed.meetings.map((x) => x.move?.BTC?.["15m"]).filter(Number.isFinite).slice(-3).map((x) => `${Math.abs(x).toFixed(2)}%`); return m.length ? `Gerak Bitcoin dalam 15 menit pada ${m.length} rapat terakhir: ${daftar(m)}. Datanya belum cukup untuk dirata-rata, jadi anggap bisa bergerak besar.` : "Belum ada catatan gerak pasar untuk rapat ini."; }
+    const a = size(k); return a ? `Bitcoin rata-rata bergerak ${a.move.toFixed(2)}% dalam 15 menit (${a.times.toFixed(1)} kali hari biasa), ${size(k, "1h").move.toFixed(2)}% dalam 1 jam, dan ${size(k, "4h").move.toFixed(2)}% dalam 4 jam.` : "Belum ada catatan gerak pasar untuk rilis ini.";
+  };
+  const calendar = () => {
+    const [y, m] = calMonth.split("-").map(Number), days = new Date(y, m, 0).getDate(), pad = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = dayKey(Date.now());
+    const keys = Array.from({ length: days }, (_, i) => `${calMonth}-${String(i + 1).padStart(2, "0")}`), n = keys.filter((d) => d >= today && level(d) === "Careful").length, name = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    $("calHead").textContent = `${name}: ${n ? `${plural(n, "careful day")}.` : calMonth === thisMonth() ? "no careful days left." : "no careful days."}`;
+    $("calPrev").disabled = calMonth <= thisMonth(); $("calNext").disabled = calMonth >= lastMonth;
+    $("calGrid").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<b lang="en">${d}</b>`).join("") + "<span></span>".repeat(pad) + keys.map((d, i) => {
+      const l = level(d), ev = byDay[d] || [];
+      return `<button type="button" data-d="${d}" class="${l.toLowerCase()}${d < today ? " past" : ""}${d === today ? " today" : ""}" aria-pressed="${d === calDay}" aria-label="${i + 1} ${name}, ${l}${ev.length ? `: ${ev.map((e) => EVENT[e.k]).join(", ")}` : ""}${d === today ? ", today" : ""}"><span>${i + 1}</span>${ev.map((e) => `<small>${TAG[e.k]}</small>`).join("")}</button>`;
+    }).join("");
+    const ev = byDay[calDay] || [], l = level(calDay), next = all.find((e) => dayKey(e.t) > calDay), hot = ev.filter((e) => careful(e.k));
+    const say = hot.length ? `Hati-hati mulai pukul ${daftar(hot.map((e) => jam(e.t)))}. Yang paling rawan adalah 15 menit pertama.` : ev.some((e) => !size(e.k)) ? "Ada rilis, dan efeknya ke Bitcoin belum tercatat. Tetap perhatikan jamnya." : ev.length ? "Ada rilis, tetapi gerak Bitcoin biasanya hampir sama dengan hari biasa." : "Tidak ada rilis ekonomi besar yang terjadwal.";
+    $("calDay").innerHTML = `<p class="dim">${new Date(`${calDay}T12:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${calDay === today ? ", hari ini" : ""}</p><h3 class="lvl" lang="en">${l}</h3><p class="calSay">${say}</p>${ev.map((e) => `<div class="calEv"><h3 lang="en">${EVENT[e.k]}<span>${jam(e.t)}</span></h3><p>${ABOUT[e.k]}</p><p class="dim">${effect(e.k)}</p></div>`).join("")}${!ev.length && next ? `<div class="calEv"><p class="dim">Rilis berikutnya: ${EVENT[next.k]}, ${new Date(next.t).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })} pukul ${jam(next.t)}.</p></div>` : ""}`;
+  };
+  $("calGrid").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; calDay = b.dataset.d; calendar(); $("calGrid").querySelector(`[data-d="${calDay}"]`).focus({ preventScroll: true }); };
+  const turn = (n) => { calMonth = shift(calMonth, n); const keys = Object.keys(byDay).filter((d) => d.startsWith(calMonth) && d >= dayKey(Date.now())).sort(); calDay = calMonth === thisMonth() ? dayKey(Date.now()) : keys.find((d) => level(d) === "Careful") || keys[0] || `${calMonth}-01`; calendar(); };
+  $("calPrev").onclick = () => turn(-1); $("calNext").onclick = () => turn(1);
+
   // ---------- Summary, written from the numbers on the page ----------
   const summary = () => {
     const h = Object.fromEntries(Object.keys(IND).map((k) => [k, headline(k)])), v = Object.fromEntries(Object.keys(IND).map((k) => [k, verdict(k, h[k].now, h[k].before)]));
@@ -108,7 +142,7 @@
     const change = (k, name, first) => h[k].now === undefined ? `${name} belum tersedia.` : h[k].before === undefined ? `${name} ${fmt(k, h[k].now)}${on(k, first)}, tanpa angka pembanding dari bulan sebelumnya.`
       : `${name} ${h[k].now === h[k].before ? `tetap ${fmt(k, h[k].now)}` : `${h[k].now < h[k].before ? "turun" : "naik"} dari ${fmt(k, h[k].before)} ke ${fmt(k, h[k].now)}`}${on(k, first)} (${bias(k)}).`;
     const jobs = (x) => x === 0 ? "tidak berubah" : `${x < 0 ? "berkurang" : "bertambah"} ${Math.abs(Math.round(x))} ribu`;
-    const nfp = h.NFP, m = D.fed.meetings.at(-1), size = (k) => { const c = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === "15m"); return c && { move: c.move, times: c.move / D.normalDay.BTC["15m"].mean }; };
+    const nfp = h.NFP, m = D.fed.meetings.at(-1);
     const left = all.filter((e) => e.t > Date.now()), n = left[0], day = (t) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "long" });
     const big = left.filter((e) => e.t < Date.now() + 30 * 864e5 && size(e.k)).sort((a, b) => size(b.k).times - size(a.k).times || a.t - b.t)[0];
     const rows = [
@@ -225,7 +259,7 @@
     } catch { note.px = "Harga tidak tersedia"; if ($("prices").childElementCount) note.px = "Harga tidak diperbarui"; }
     status();
   };
-  clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); summary(); status();
+  clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); summary(); calendar(); status();
   live().then(() => { status(); if (note.bls === "live") { tiles(); detail(); summary(); } });
   prices(); setInterval(prices, 60000);
 })();
