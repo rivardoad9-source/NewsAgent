@@ -1,39 +1,26 @@
-# Dashboard web MacroAI
+# MacroAI web dashboard
 
-Halaman statis yang menjelaskan project ini ke orang yang belum pernah melihatnya: hasil backtest, simulator aturan, dua rilis yang tercatat, jadwal, status, dan batasnya. Bahasa halaman: Indonesia, mengikuti `dashboard.py`.
+A black and white page that shows the next US release, the latest numbers with their rule-based bias, a what-if tool, the size of past market moves against a normal weekday, and an AI comparison of Fed statements.
 
-Ini pelengkap, bukan pengganti `dashboard.py`. Streamlit adalah alat kerja yang butuh server dan kunci API. Halaman ini bisa dibuka siapa saja tanpa keduanya.
+Open `index.html`. No build step or key is needed. `dashboard.py` (Streamlit) is a separate tool.
 
-## Cara membuka
+## Data
 
-Buka `index.html` langsung di browser. Tidak ada proses build dan tidak ada paket yang perlu dipasang.
-
-## Cara memperbarui data
-
-```bash
-python dashboard-web/build_data.py   # menulis ulang data.js, jalankan dari folder utama repo
-```
-
-| Bagian halaman | Sumber |
+| Part | Source |
 |---|---|
-| Akurasi arah dan besar gerak | `data/calibration.json` |
-| Dua rilis yang tercatat | `data/live_events.jsonl` |
-| Batas angka di simulator | `INDICATOR_TABLE` di `src/rule_engine.py` |
-| Jadwal | `effective_schedule()` di `src/calendar.py` |
+| Latest numbers | BLS public API, read in the browser and kept for six hours. `input/bls_saved.json` is the fallback, and the page says when it is used |
+| Prices | Binance public API, every minute |
+| 2027 dates | `input/schedule_2027.json`, from the OMB release schedule and the Fed calendar |
+| Move sizes and accuracy | `data/calibration.json` |
+| Normal weekday | `input/normal_day.json`, made by `python scripts/build_normal_day.py` |
+| Fed statements and AI reading | `input/fomc.json` |
 
-## Isi folder
+After changing an input, run `python dashboard-web/build_data.py`. It stops when an AI quote is not in the Fed statement.
 
-| File | Isi |
-|---|---|
-| `index.html` | Teks dan kerangka halaman |
-| `style.css` | Warna, huruf, tata letak, mode terang dan gelap |
-| `app.js` | Menggambar grafik dan menjalankan simulator |
-| `data.js` | Dibuat otomatis, jangan disunting tangan |
-| `build_data.py` | Pembuat `data.js` |
+## Keep in mind
 
-## Yang perlu diingat saat melanjutkan
-
-1. `verdictFor()` di `app.js` adalah salinan `get_verdict()` di `src/rule_engine.py`. Kalau aturannya berubah, ubah keduanya. Batas angkanya ikut otomatis lewat `data.js`.
-2. Teks di `index.html` ditulis tangan. Periksa lagi setelah data berubah, terutama jumlah tes, bagian "Belum ada", dan kalimat "Dua rilis yang sempat tercatat".
-3. Jangan sebut pembandingnya "consensus". Yang dipakai adalah angka rilis sebelumnya.
-4. Repo ini publik. Jangan masukkan chat ID, kunci API, atau isi `.env` ke `data.js`.
+1. `verdict()` in `app.js` copies `get_verdict()` in `src/rule_engine.py`. Change both.
+2. New Fed statements are added by hand for now.
+3. BLS limits requests without a key. If it refuses, the page shows the saved numbers.
+4. The 2027 dates are used by this page only. `src/calendar.py` still ends in December 2026.
+5. This repo is public. Keep keys and chat IDs out of `input/`.

@@ -1,0 +1,39 @@
+{
+ "method": "Writes dashboard-web/input/normal_day.json: how far BTC and ETH move at 8:30 a.m. New York on any weekday. Mean absolute move, 2019-01-02 to 2026-09-04, release days included.",
+ "values": {
+  "BTC": {
+   "15m": {
+    "mean": 0.28,
+    "median": 0.167,
+    "n": 2001
+   },
+   "1h": {
+    "mean": 0.487,
+    "median": 0.288,
+    "n": 1999
+   },
+   "4h": {
+    "mean": 1.197,
+    "median": 0.771,
+    "n": 2000
+   }
+  },
+  "ETH": {
+   "15m": {
+    "mean": 0.362,
+    "median": 0.211,
+    "n": 2001
+   },
+   "1h": {
+    "mean": 0.618,
+    "median": 0.377,
+    "n": 1999
+   },
+   "4h": {
+    "mean": 1.497,
+    "median": 1.014,
+    "n": 2000
+   }
+  }
+ }
+}

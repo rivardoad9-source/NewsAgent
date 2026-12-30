@@ -1,0 +1,143 @@
+{
+ "source": "https://www.federalreserve.gov/newsevents/pressreleases/",
+ "reader": "Claude Opus 5.6",
+ "readOn": "2026-12-30",
+ "meetings": [
+  {
+   "date": "2026-09-16",
+   "vote": "12-0",
+   "rate": "3.75 to 4.00",
+   "action": "Raised",
+   "text": [
+    "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 3-3/4 to 4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a solid pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. Today's policy action will support a timelier return to the Committee's 2 percent goal. The Committee will deliver price stability."
+   ],
+   "move": {
+    "BTC": {
+     "15m": 0.04,
+     "1h": -0.18,
+     "4h": 0.27
+    },
+    "ETH": {
+     "15m": 0.49,
+     "1h": 0.3,
+     "4h": 0.59
+    }
+   }
+  },
+  {
+   "date": "2026-10-28",
+   "vote": "10-2",
+   "rate": "3.75 to 4.00",
+   "action": "Held",
+   "text": [
+    "The Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. The accumulation of more information will help the Committee determine the policy stance appropriate to ensure a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability.",
+    "Voting against the monetary policy action were Lisa D. Cook and Beth M. Hammack, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting."
+   ],
+   "move": {
+    "BTC": {
+     "15m": -0.03,
+     "1h": 0.19,
+     "4h": 0.63
+    },
+    "ETH": {
+     "15m": 0.07,
+     "1h": 0.43,
+     "4h": 0.84
+    }
+   }
+  },
+  {
+   "date": "2026-12-09",
+   "vote": "12-0",
+   "rate": "4.00 to 4.25",
+   "action": "Raised",
+   "text": [
+    "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.",
+    "Economic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.",
+    "Inflation remains elevated. Today's policy action will help support a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability."
+   ],
+   "move": {
+    "BTC": {
+     "15m": -2.49,
+     "1h": -1.97,
+     "4h": -1.08
+    },
+    "ETH": {
+     "15m": -2.24,
+     "1h": -1.32,
+     "4h": -0.23
+    }
+   }
+  }
+ ],
+ "readings": [
+  {
+   "date": "2026-10-28",
+   "vs": "2026-09-16",
+   "overall": "Mixed",
+   "summary": "The rate was held, but two members wanted a rise and the view of growth got stronger.",
+   "points": [
+    {
+     "topic": "Rate",
+     "tone": "Softer",
+     "why": "A rise in September became a hold in October.",
+     "quote": "The Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent"
+    },
+    {
+     "topic": "Growth",
+     "tone": "Firmer",
+     "why": "Growth moved from \"solid\" to \"strong\".",
+     "quote": "Economic activity is expanding at a strong pace."
+    },
+    {
+     "topic": "Next steps",
+     "tone": "Softer",
+     "why": "The Committee said it would wait for more data.",
+     "quote": "The accumulation of more information will help the Committee determine the policy stance"
+    },
+    {
+     "topic": "Vote",
+     "tone": "Firmer",
+     "why": "Both dissenters asked for a higher rate.",
+     "quote": "who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-09",
+   "vs": "2026-10-28",
+   "overall": "Firmer",
+   "summary": "The rate went up, the vote was united again, and the line about waiting for more data is gone.",
+   "points": [
+    {
+     "topic": "Rate",
+     "tone": "Firmer",
+     "why": "A hold in October became a quarter-point rise.",
+     "quote": "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent"
+    },
+    {
+     "topic": "Next steps",
+     "tone": "Firmer",
+     "why": "Waiting for information was replaced by action.",
+     "quote": "Today's policy action will help support a timely return of inflation"
+    },
+    {
+     "topic": "Growth",
+     "tone": "Same",
+     "why": "The wording did not change.",
+     "quote": "Economic activity is expanding at a strong pace."
+    },
+    {
+     "topic": "Inflation",
+     "tone": "Same",
+     "why": "The opening line did not change.",
+     "quote": "Inflation remains elevated."
+    }
+   ]
+  }
+ ]
+}
