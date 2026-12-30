@@ -28,7 +28,6 @@ from src import calendar  # noqa: E402
 STATE_FILE = os.path.join(REPO, "data", "calendar_watch_state.json")
 WIB = ZoneInfo("Asia/Jakarta")
 HORIZON_DAYS = 120
-CHAT_ID = "6678941282"  # fallback; utama dari .env
 
 
 def read_env(key: str) -> str:
@@ -96,9 +95,9 @@ def main() -> int:
     msg = "\n".join(lines)
 
     token = read_env("TELEGRAM_BOT_TOKEN")
-    chat_id = read_env("TELEGRAM_CHAT_ID") or CHAT_ID
-    if not token:
-        # Bot token tidak terbaca — fallback ke stdout supaya cron no_agent
+    chat_id = read_env("TELEGRAM_CHAT_ID")
+    if not token or not chat_id:
+        # Token atau chat id tidak ada di .env — fallback ke stdout supaya cron no_agent
         # tetap mengangkat pesan (lebih baik sampai daripada hilang).
         print(msg)
         return 0

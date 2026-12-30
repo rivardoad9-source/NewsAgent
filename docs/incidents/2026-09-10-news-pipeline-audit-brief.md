@@ -6,7 +6,7 @@ Hand-off to the dev agent (Claude Code, laptop). Separate work item from the Flo
 Repo: `~/NewsAgent` (main, at/after `25c13bb`). READ-ONLY investigation, one document out.
 
 Why this matters: this pipeline sends **macro alerts to the operator's Telegram** (@HermsNews_Bot,
-chat 6678941282). Those alerts drive real trading decisions on a real-money engine. A **wrong, stale
+private chat). Those alerts drive real trading decisions on a real-money engine. A **wrong, stale
 or duplicated** alert is worse than no alert. The fast path (`src/bls_fast_release.py`, shipped
 10 Sep 2026) is brand new and untested against a live release cycle — it was written specifically
 because FRED lags the release by 1–3 hours.
