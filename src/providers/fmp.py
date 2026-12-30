@@ -40,6 +40,8 @@ from typing import Optional
 import requests
 from dotenv import load_dotenv
 
+from ..safe_error import describe
+
 load_dotenv()
 
 BASE_URL = "https://financialmodelingprep.com/stable"
@@ -96,7 +98,7 @@ def _request(path: str, params: Optional[dict] = None) -> FMPResponse:
         return FMPResponse(
             ok=False,
             status="NETWORK_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
         )
 
     latency_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)

@@ -31,6 +31,10 @@ import requests
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from src.safe_error import describe  # noqa: E402
+
 load_dotenv(ROOT / ".env")
 
 API = "https://api.telegram.org"
@@ -54,7 +58,7 @@ def main() -> None:
     try:
         me = requests.get(f"{API}/bot{token}/getMe", timeout=15).json()
     except requests.RequestException as exc:
-        fail(f"Tidak bisa menghubungi Telegram: {type(exc).__name__}: {exc}")
+        fail(f"Tidak bisa menghubungi Telegram: {describe(exc)}")
 
     if not me.get("ok"):
         fail(f"Token ditolak Telegram: {me.get('description')}")
@@ -68,7 +72,7 @@ def main() -> None:
             f"{API}/bot{token}/getUpdates", params={"limit": 100}, timeout=20
         ).json()
     except requests.RequestException as exc:
-        fail(f"getUpdates gagal: {type(exc).__name__}: {exc}")
+        fail(f"getUpdates gagal: {describe(exc)}")
 
     if not updates.get("ok"):
         fail(f"getUpdates ditolak: {updates.get('description')}")

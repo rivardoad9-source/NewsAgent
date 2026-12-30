@@ -35,6 +35,8 @@ from typing import Optional
 import requests
 from dotenv import load_dotenv
 
+from ..safe_error import describe
+
 load_dotenv()
 
 BASE_URL = "https://api.stlouisfed.org/fred"
@@ -118,7 +120,7 @@ def get_observations(series_id: str, limit: int = 400) -> FredResponse:
             timeout=DEFAULT_TIMEOUT,
         )
     except requests.RequestException as exc:
-        return FredResponse(False, "NETWORK_ERROR", detail=f"{type(exc).__name__}: {exc}")
+        return FredResponse(False, "NETWORK_ERROR", detail=describe(exc))
 
     latency_ms = int((datetime.now() - started).total_seconds() * 1000)
 

@@ -25,6 +25,7 @@ import requests
 from dotenv import load_dotenv
 
 from .rule_engine import NO_VERDICT_DISPLAY, VOLATILITY_BUFFER_MINUTES
+from .safe_error import describe
 
 load_dotenv()
 
@@ -140,7 +141,7 @@ def _send(text: str, dry_run: bool = False) -> DeliveryResult:
         return DeliveryResult(
             ok=False,
             status="NETWORK_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
             latency_ms=int((time.perf_counter() - started) * 1000),
             message_preview=text,
         )
@@ -183,7 +184,7 @@ def check_connection(timeout: int = 5) -> DeliveryResult:
         return DeliveryResult(
             ok=False,
             status="NETWORK_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
             latency_ms=int((time.perf_counter() - started) * 1000),
         )
 
@@ -344,7 +345,7 @@ def send_pre_event_playbook(
         return DeliveryResult(
             ok=False,
             status="FORMAT_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
         )
     return _send(text, dry_run=dry_run)
 
@@ -388,7 +389,7 @@ def send_post_event_signal(
         return DeliveryResult(
             ok=False,
             status="FORMAT_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
         )
     return _send(text, dry_run=dry_run)
 
@@ -512,6 +513,6 @@ def send_news_result(
         return DeliveryResult(
             ok=False,
             status="FORMAT_ERROR",
-            detail=f"{type(exc).__name__}: {exc}",
+            detail=describe(exc),
         )
     return _send(text, dry_run=dry_run)

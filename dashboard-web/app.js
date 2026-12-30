@@ -37,8 +37,8 @@
     return out;
   };
   const headline = (k) => {
-    const months = S[k].map((x) => x[0]).sort(), last = months.at(-1), prev = months.at(-2), h = new Map(history(k, S[k]));
-    return { period: last, prevPeriod: prev, now: h.get(last), before: h.get(prev) };
+    const h = history(k, S[k]), last = h.at(-1)[0], prev = shift(last, -1), m = new Map(h);
+    return { period: last, prevPeriod: prev, now: m.get(last), before: m.get(prev) };
   };
   window.macroai = { verdict, history };
 
@@ -109,7 +109,7 @@
     $("calPrev").disabled = calMonth <= thisMonth(); $("calNext").disabled = calMonth >= lastMonth;
     $("calGrid").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<b lang="en">${d}</b>`).join("") + "<span></span>".repeat(pad) + keys.map((d, i) => {
       const l = level(d), ev = byDay[d] || [];
-      return `<button type="button" data-d="${d}" class="${l.toLowerCase()}${d < today ? " past" : ""}${d === today ? " today" : ""}" aria-pressed="${d === calDay}" aria-label="${i + 1} ${name}, ${l}${ev.length ? `: ${ev.map((e) => EVENT[e.k]).join(", ")}` : ""}${d === today ? ", today" : ""}"><span>${i + 1}</span>${ev.map((e) => `<small>${TAG[e.k]}</small>`).join("")}</button>`;
+      return `<button type="button" data-d="${d}" class="${l.toLowerCase()}${d < today ? " past" : ""}${d === today ? " today" : ""}" aria-pressed="${d === calDay}" aria-label="${[i + 1, ...ev.map((e) => TAG[e.k])].join(" ")}, ${name}, ${l}${ev.length ? `: ${ev.map((e) => EVENT[e.k]).join(", ")}` : ""}${d === today ? ", today" : ""}"><span>${i + 1}</span>${ev.map((e) => ` <small>${TAG[e.k]}</small>`).join("")}</button>`;
     }).join("");
     const ev = byDay[calDay] || [], l = level(calDay), next = all.find((e) => dayKey(e.t) > calDay), hot = ev.filter((e) => careful(e.k));
     const say = hot.length ? `Hati-hati mulai pukul ${daftar(hot.map((e) => jam(e.t)))}. Yang paling rawan adalah 15 menit pertama.` : ev.some((e) => !size(e.k)) ? "Ada rilis, dan efeknya ke Bitcoin belum tercatat. Tetap perhatikan jamnya." : ev.length ? "Ada rilis, tetapi gerak Bitcoin biasanya hampir sama dengan hari biasa." : "Tidak ada rilis ekonomi besar yang terjadwal.";
@@ -168,7 +168,7 @@
   };
   const detail = () => {
     const k = pick, h = headline(k), pts = history(k, S[k]).slice(-24), r = D.rules[k], sp = IND[k].span, c = chart(k, pts), base = h.now, unit = k === "NFP" ? "thousand" : "%";
-    const why = h.before === undefined ? `<p class="dim">Bulan ini tidak ada bias. Angka ${bulan(shift(h.prevPeriod, -12), true)} tidak pernah terbit karena penutupan pemerintahan AS, sehingga ${bulan(h.prevPeriod, true)} tidak punya perubahan tahunan untuk dibandingkan.</p>` : "";
+    const why = h.before !== undefined ? "" : `<p class="dim">Bulan ini tidak ada bias. ${IND[k].kind === "index" && h.prevPeriod === "2026-10" ? "Angka Oktober 2025 tidak pernah terbit karena penutupan pemerintahan AS, sehingga Oktober 2026 tidak punya perubahan tahunan untuk dibandingkan." : `Angka ${bulan(h.prevPeriod, true)} tidak tersedia untuk dibandingkan.`}</p>`;
     const cut = r.shape === "BANDED" ? [[-sp, r.band[0], "bear"], [r.band[0], -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, r.band[1], "bull"], [r.band[1], sp, "bear"]] : [[-sp, -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, sp, "bear"]];
     const next = month(shift(h.period, 1), true).split(" ")[0];
     const at = (d) => fmt(k, r2(base + d)), cuts = r.shape === "BANDED"
@@ -202,8 +202,8 @@
     $("fedSeg").innerHTML = D.fed.readings.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === fedPick}">${day(x.date)}</button>`).join("");
     $("fedBody").innerHTML = `<div><h3>What changed since ${day(f.vs)}</h3><p class="diff" lang="en">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p>
       <p class="key"><span><del>Removed</del></span><span><ins>Added</ins></span></p></div>
-      <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q lang="en">${esc(p.quote)}</q></li>`).join("")}</ul>
-      <p class="dim">Hasil suara ${m.vote}. ${gerak} Dibaca oleh ${esc(f.reader)} pada ${tanggal(f.readOn + "T12:00Z")}. Firmer berarti condong ke suku bunga lebih tinggi, softer sebaliknya.</p></div>`;
+      <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${esc(p.topic)}: ${esc(p.tone.toLowerCase())}.</b> ${esc(p.why)}<q lang="en">${esc(p.quote)}</q></li>`).join("")}</ul>
+      <p class="dim">Hasil suara ${esc(m.vote)}. ${gerak} Dibaca oleh ${esc(f.reader)} pada ${tanggal(f.readOn + "T12:00Z")}. Firmer berarti condong ke suku bunga lebih tinggi, softer sebaliknya.</p></div>`;
   };
   $("fedSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; fedPick = Number(b.dataset.i); fed(); $("fedSeg").querySelector(`[data-i="${fedPick}"]`).focus(); };
   fed();
@@ -235,28 +235,38 @@
   fromLink(); addEventListener("hashchange", fromLink);
 
   // ---------- Live data, saved data as the fallback ----------
-  const status = () => { $("status").textContent = (note.bls === "live" ? "Angka langsung dari BLS" : note.bls === "loading" ? "Memuat angka terbaru" : `Angka tersimpan per ${tanggal(D.saved.saved + "T12:00Z")}, sumber langsung sedang tidak tersedia`) + (note.px ? `. ${note.px}` : ""); };
+  const status = () => { $("status").textContent = (note.bls === "live" ? `Angka langsung dari BLS, diambil pukul ${jam(note.at)}` : note.bls === "loading" ? "Memuat angka terbaru" : `Angka tersimpan per ${tanggal(D.saved.saved + "T12:00Z")}, sumber langsung sedang tidak tersedia`) + (note.px ? `. ${note.px}` : ""); };
   const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
-  const parse = (j) => { if (j.status !== "REQUEST_SUCCEEDED") throw Error("BLS"); const o = j.Results.series[0].data.filter((x) => /^M(0[1-9]|1[0-2])$/.test(x.period) && Number.isFinite(parseFloat(x.value))).map((x) => [`${x.year}-${x.period.slice(1)}`, parseFloat(x.value)]); if (o.length < 26) throw Error("short"); return o; };
+  const parse = (j) => { if (j.status !== "REQUEST_SUCCEEDED") throw Error("BLS"); const o = j.Results.series[0].data.filter((x) => /^\d{4}$/.test(x.year) && /^M(0[1-9]|1[0-2])$/.test(x.period) && Number.isFinite(parseFloat(x.value))).map((x) => [`${x.year}-${x.period.slice(1)}`, parseFloat(x.value)]); if (o.length < 26) throw Error("short"); return o; };
   const KEY = "macroai-bls-v1";
+  const good = (s) => Object.keys(IND).every((k) => Array.isArray(s?.[k]) && s[k].length >= 26 && s[k].every((x) => Array.isArray(x) && /^\d{4}-(0[1-9]|1[0-2])$/.test(x[0]) && Number.isFinite(x[1])));
+  // An answer taken before a release is out of date ten minutes after it.
+  const released = (since) => all.some((e) => size(e.k) && since < e.t + 6e5 && Date.now() >= e.t + 6e5);
   const live = async () => {
-    try { // BLS allows few requests a day without a key, so keep the answer for six hours.
-      const c = JSON.parse(localStorage.getItem(KEY)); if (c && Date.now() - c.t < 6 * HOUR) { S = c.s; note.bls = "live"; return; }
-    } catch { /* storage is optional */ }
+    // BLS allows few requests a day without a key, so keep an answer for six hours.
+    let c = note.bls === "live" ? { t: note.at, s: S } : null;
+    try { c ||= JSON.parse(localStorage.getItem(KEY)); } catch { /* storage is optional */ }
+    if (c && good(c.s) && c.t <= Date.now() && Date.now() - c.t < 6 * HOUR && !released(c.t)) { S = c.s; note.at = c.t; note.bls = "live"; return; }
     try {
       const got = Object.fromEntries(await Promise.all(Object.entries(IND).map(async ([k, v]) => [k, parse(await get(`https://api.bls.gov/publicAPI/v2/timeseries/data/${v.series}`))])));
-      S = got; note.bls = "live"; try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), s: got })); } catch { /* same */ }
-    } catch { note.bls = "saved"; }
+      if (!good(got)) throw Error("BLS");
+      S = got; note.at = Date.now(); note.bls = "live"; try { localStorage.setItem(KEY, JSON.stringify({ t: note.at, s: got })); } catch { /* same */ }
+    } catch { if (note.bls !== "live") note.bls = "saved"; }
+  };
+  const refresh = async () => {
+    const before = note.bls + JSON.stringify(S); await live(); status();
+    if (before !== note.bls + JSON.stringify(S)) { tiles(); detail(); summary(); }
   };
   const prices = async () => {
     if (document.hidden && $("prices").childElementCount) return;
     try {
       const j = await get('https://data-api.binance.vision/api/v3/ticker/24hr?symbols=["BTCUSDT","ETHUSDT"]');
-      $("prices").innerHTML = j.map((x) => { const p = Number(x.priceChangePercent); return `<span>${x.symbol.slice(0, 3)} <b>$${Math.round(x.lastPrice).toLocaleString("en-US")}</b> <span class="dim">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%</span></span>`; }).join(""); note.px = "";
+      const row = (x) => { const v = Number(x?.lastPrice), p = Number(x?.priceChangePercent); if (!(v > 0) || !Number.isFinite(p)) throw Error("price"); return `<span>${x.symbol === "BTCUSDT" ? "BTC" : "ETH"} <b>$${Math.round(v).toLocaleString("en-US")}</b> <span class="dim">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%</span></span>`; };
+      $("prices").innerHTML = `${["BTCUSDT", "ETHUSDT"].map((n) => row(j.find((x) => x.symbol === n))).join("")}<span class="dim">24 jam</span>`; note.px = "";
     } catch { note.px = "Harga tidak tersedia"; if ($("prices").childElementCount) note.px = "Harga tidak diperbarui"; }
     status();
   };
   clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); summary(); calendar(); status();
-  live().then(() => { status(); if (note.bls === "live") { tiles(); detail(); summary(); } });
+  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, HOUR);
   prices(); setInterval(prices, 60000);
 })();

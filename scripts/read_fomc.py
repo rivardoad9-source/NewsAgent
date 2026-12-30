@@ -55,7 +55,7 @@ class NoCredentials(RuntimeError):
 
 def fetch(url: str) -> str:
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=30) as r:
-        return r.read().decode("utf-8", errors="replace")
+        return r.read(5_000_000).decode("utf-8", errors="replace")
 
 
 def ask(old: dict[str, Any], new: dict[str, Any]) -> tuple[dict[str, Any], str]:
@@ -146,6 +146,7 @@ def save(data: dict[str, Any]) -> None:
 def run(check: bool = False) -> int:
     data = json.loads(DATA.read_text(encoding="utf-8"))
     meetings = data["meetings"]
+    import build_data  # noqa: F401  (kalau gagal dimuat, berhenti sebelum memanggil AI)
     if check:
         reading, name = ask(meetings[-2], meetings[-1])
         stored = {p["topic"]: p["tone"] for p in data["readings"][-1]["points"]}
