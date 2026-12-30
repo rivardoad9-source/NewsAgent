@@ -80,7 +80,7 @@
     const html = `<span>${BRIEF[sel.k]} <i>in</i></span><span>${c}<i>.</i></span><span>${r[0]}</span><span>${r[1]}</span>${r[3] ? `<span>${r[3]}</span>` : ""}`;
     if ($("line").dataset.now !== html) { $("line").dataset.now = html; $("line").innerHTML = html; }
     $("nextWhen").textContent = `${when(sel.t)}, waktu perangkat Anda (${sel.k === "FOMC" ? "14.00" : "08.30"} di New York). ${r[2]}`;
-    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); }
+    const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); summary(); }
     $("runway").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.t) === sel.t && b.dataset.k === sel.k)));
   };
   $("runway").onclick = (e) => {
@@ -98,6 +98,33 @@
     }).join("");
     $("numSeg").innerHTML = Object.keys(IND).map((k) => `<button type="button" data-k="${k}" aria-pressed="${pick === k}">${IND[k].name}</button>`).join("");
   };
+  // ---------- Summary, written from the numbers on the page ----------
+  const summary = () => {
+    const h = Object.fromEntries(Object.keys(IND).map((k) => [k, headline(k)])), v = Object.fromEntries(Object.keys(IND).map((k) => [k, verdict(k, h[k].now, h[k].before)]));
+    const count = (x) => Object.values(v).filter((y) => y === x).length, up = count("BULLISH"), down = count("BEARISH"), WORD = ["none", "one", "two", "three", "four"];
+    $("sumHead").textContent = !up && !down ? "No clear signal right now." : up === down ? `Mixed signals: ${WORD[up]} bullish, ${WORD[down]} bearish.` : up > down ? `Leaning bullish: ${WORD[up]} of four signals.` : `Leaning bearish: ${WORD[down]} of four signals.`;
+    const bias = (k) => v[k] === "NEUTRAL" ? "netral" : v[k] ? v[k].toLowerCase() : "tanpa bias";
+    const on = (k, first) => first && h[k].period === h[first].period ? "" : ` pada ${bulan(h[k].period, true)}`;
+    const change = (k, name, first) => h[k].now === undefined ? `${name} belum tersedia.` : h[k].before === undefined ? `${name} ${fmt(k, h[k].now)}${on(k, first)}, tanpa angka pembanding dari bulan sebelumnya.`
+      : `${name} ${h[k].now === h[k].before ? `tetap ${fmt(k, h[k].now)}` : `${h[k].now < h[k].before ? "turun" : "naik"} dari ${fmt(k, h[k].before)} ke ${fmt(k, h[k].now)}`}${on(k, first)} (${bias(k)}).`;
+    const jobs = (x) => x === 0 ? "tidak berubah" : `${x < 0 ? "berkurang" : "bertambah"} ${Math.abs(Math.round(x))} ribu`;
+    const nfp = h.NFP, m = D.fed.meetings.at(-1), size = (k) => { const c = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === "15m"); return c && { move: c.move, times: c.move / D.normalDay.BTC["15m"].mean }; };
+    const left = all.filter((e) => e.t > Date.now()), n = left[0], day = (t) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "long" });
+    const big = left.filter((e) => e.t < Date.now() + 30 * 864e5 && size(e.k)).sort((a, b) => size(b.k).times - size(a.k).times || a.t - b.t)[0];
+    const rows = [
+      ["Prices", `${change("CPI", "Inflasi konsumen (CPI)")} ${change("PPI", "Inflasi produsen (PPI)", "CPI")}`],
+      ["Jobs", `${nfp.now === undefined ? "Angka lapangan kerja belum tersedia." : `Lapangan kerja ${jobs(nfp.now)} pada ${bulan(nfp.period, true)}${nfp.before === undefined ? "" : `, setelah ${jobs(nfp.before)} sebulan sebelumnya`} (${bias("NFP")}).`} ${change("UNEMPLOYMENT", "Pengangguran", "NFP")}`],
+      ["The Fed", `${D.fed.readings.at(-1).summary} Sekarang ${m.rate.replace(" to ", " sampai ")}%, sejak rapat ${tanggal(m.date + "T12:00Z")}.`],
+      ["Next", !n ? "Jadwal rilis berikutnya belum ada." : `${EVENT[n.k]} terbit ${day(n.t)}.${big ? ` Dalam 30 hari ke depan, yang biasanya paling menggerakkan Bitcoin adalah ${EVENT[big.k]} pada ${day(big.t)}: ${size(big.k).move.toFixed(2)}% dalam 15 menit, ${size(big.k).times.toFixed(1)} kali hari biasa.` : ""}`],
+    ];
+    $("sumList").innerHTML = rows.map(([a, b]) => `<div><dt lang="en">${a}</dt><dd>${esc(b)}</dd></div>`).join("");
+  };
+  $("copy").onclick = async () => {
+    const text = [`MacroAI, ${tanggal(Date.now())}`, $("sumHead").textContent, ...[...$("sumList").children].map((x) => `${x.children[0].textContent}: ${x.children[1].textContent}`), $("status").textContent, "Bukan saran investasi."].join("\n");
+    try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Copy failed"; }
+    setTimeout(() => { $("copy").textContent = "Copy summary"; }, 2000);
+  };
+
   ["tiles", "numSeg"].forEach((id) => { $(id).onclick = (e) => { const b = e.target.closest("button"); if (!b) return; pick = b.dataset.k; const ev = pick === "UNEMPLOYMENT" ? "NFP" : pick; sel = all.find((x) => x.k === ev && x.t > Date.now()) || sel; clock(); tiles(); detail(); $(id).querySelector(`[data-k=${pick}]`).focus({ preventScroll: true }); }; });
 
   // ---------- Detail ----------
@@ -198,7 +225,7 @@
     } catch { note.px = "Harga tidak tersedia"; if ($("prices").childElementCount) note.px = "Harga tidak diperbarui"; }
     status();
   };
-  clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); status();
-  live().then(() => { status(); if (note.bls === "live") { tiles(); detail(); } });
+  clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); summary(); status();
+  live().then(() => { status(); if (note.bls === "live") { tiles(); detail(); summary(); } });
   prices(); setInterval(prices, 60000);
 })();
