@@ -79,30 +79,30 @@
    "date": "2026-10-28",
    "vs": "2026-09-16",
    "overall": "Mixed",
-   "summary": "The rate was held, but two members wanted a rise and the view of growth got stronger.",
+   "summary": "Suku bunga ditahan, tetapi dua anggota ingin menaikkannya dan pandangan soal pertumbuhan menguat.",
    "points": [
     {
      "topic": "Rate",
      "tone": "Softer",
-     "why": "A rise in September became a hold in October.",
+     "why": "Setelah naik di September, suku bunga ditahan di Oktober.",
      "quote": "The Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent"
     },
     {
      "topic": "Growth",
      "tone": "Firmer",
-     "why": "Growth moved from \"solid\" to \"strong\".",
+     "why": "Sebutan untuk pertumbuhan berubah dari \"solid\" menjadi \"strong\".",
      "quote": "Economic activity is expanding at a strong pace."
     },
     {
      "topic": "Next steps",
      "tone": "Softer",
-     "why": "The Committee said it would wait for more data.",
+     "why": "Komite menyatakan akan menunggu lebih banyak data.",
      "quote": "The accumulation of more information will help the Committee determine the policy stance"
     },
     {
      "topic": "Vote",
      "tone": "Firmer",
-     "why": "Both dissenters asked for a higher rate.",
+     "why": "Kedua anggota yang menolak ingin suku bunga lebih tinggi.",
      "quote": "who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting"
     }
    ]
@@ -111,30 +111,30 @@
    "date": "2026-12-09",
    "vs": "2026-10-28",
    "overall": "Firmer",
-   "summary": "The rate went up, the vote was united again, and the line about waiting for more data is gone.",
+   "summary": "Suku bunga naik, suara kembali bulat, dan kalimat soal menunggu data sudah hilang.",
    "points": [
     {
      "topic": "Rate",
      "tone": "Firmer",
-     "why": "A hold in October became a quarter-point rise.",
+     "why": "Setelah ditahan di Oktober, suku bunga naik seperempat poin.",
      "quote": "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent"
     },
     {
      "topic": "Next steps",
      "tone": "Firmer",
-     "why": "Waiting for information was replaced by action.",
+     "why": "Sikap menunggu data diganti dengan tindakan.",
      "quote": "Today's policy action will help support a timely return of inflation"
     },
     {
      "topic": "Growth",
      "tone": "Same",
-     "why": "The wording did not change.",
+     "why": "Kalimatnya tidak berubah.",
      "quote": "Economic activity is expanding at a strong pace."
     },
     {
      "topic": "Inflation",
      "tone": "Same",
-     "why": "The opening line did not change.",
+     "why": "Kalimat pembukanya tidak berubah.",
      "quote": "Inflation remains elevated."
     }
    ]

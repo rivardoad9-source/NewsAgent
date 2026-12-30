@@ -24,3 +24,4 @@ After changing an input, run `python dashboard-web/build_data.py`. It stops when
 3. BLS allows about 25 requests a day per network without a key, and a first visit uses four. After that the page shows the saved numbers and says so.
 4. The 2027 dates are used by this page only. `src/calendar.py` still ends in December 2026.
 5. This repo is public. Keep keys and chat IDs out of `input/`.
+6. Headings and labels are in English, explanations are in Indonesian. Fed quotes stay in the original English.

@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MacroAI</title><meta name="description" content="US economic releases, read by fixed rules and checked against real market moves.">
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MacroAI</title><meta name="description" content="Rilis ekonomi AS, dibaca dengan aturan tetap dan dibandingkan dengan gerak pasar yang sebenarnya.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cpath fill='%23fff' d='M3 12V4l5 5 5-5v8z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header class="wrap top"><h1>MacroAI</h1><div id="prices"></div><p id="status" role="status"></p></header>
 <main>
-<section class="next wrap"><div><h2 id="line" aria-live="off"></h2><p id="nextWhen" class="dim"></p></div>
+<section class="next wrap"><div><h2 lang="en" id="line" aria-live="off"></h2><p id="nextWhen" class="dim"></p></div>
 <div class="card" id="live"><div id="now"></div><div id="tiles" role="group" aria-label="Indicators"></div></div>
 <ol id="runway" aria-label="Upcoming releases"></ol></section>
-<section class="wrap" id="numbers"><div class="fedtop"><h2 id="askHead"></h2><div class="seg" id="numSeg" role="group" aria-label="Indicator"></div></div><div id="detail" class="card two"></div></section>
-<section class="fed" id="fed"><div class="wrap"><div class="fedtop"><h2 id="fedHead"></h2><div class="seg" id="fedSeg" role="group" aria-label="Fed meeting"></div></div><div id="fedBody" class="two"></div></div></section>
+<section class="wrap" id="numbers"><div class="fedtop"><h2 lang="en" id="askHead"></h2><div class="seg" id="numSeg" role="group" aria-label="Indicator"></div></div><div id="detail" class="card two"></div></section>
+<section class="fed" id="fed"><div class="wrap"><div class="fedtop"><h2 lang="en" id="fedHead"></h2><div class="seg" id="fedSeg" role="group" aria-label="Fed meeting"></div></div><div id="fedBody" class="two"></div></div></section>
 <section class="wrap" id="proof"><h2>Can the bias call the direction? No.</h2><p class="dim lead" id="proofText"></p><div id="swarm"></div><p id="dotRead" class="dim" aria-live="polite"></p><details><summary>All 24 results</summary><div class="scroll"><table id="proofTable"></table></div></details></section>
 <section class="wrap"><h2>Who does what</h2><dl id="how">
-<div><dt>Official sources</dt><dd>Numbers come from the US Bureau of Labor Statistics, statements from the Federal Reserve.</dd></div>
-<div><dt>Fixed rules</dt><dd>A table turns the change into a bias. The same input always gives the same answer.</dd></div>
-<div><dt>AI</dt><dd>Compares Fed statements and explains the change. It has to quote the statement, and the build stops if a quote is not there.</dd></div>
-<div><dt>Telegram</dt><dd>The Python monitor sends one message per new release.</dd></div></dl></section>
-<section class="wrap two"><div><h2>Alerts on record</h2><div id="alerts"></div></div><div><h2>Limits</h2><ul class="limits"><li>The bias compares a number with the previous month. Free sources do not publish market forecasts.</li><li>The rule limits are first estimates and have not been tuned on past data.</li><li>New Fed statements are not read automatically yet.</li><li>GDP is on the calendar only, because its source needs a private key.</li></ul></div></section>
+<div><dt>Official sources</dt><dd>Angka berasal dari Bureau of Labor Statistics AS (BLS), pernyataan berasal dari Federal Reserve.</dd></div>
+<div><dt>Fixed rules</dt><dd>Tabel aturan mengubah selisih angka menjadi bias. Angka yang sama selalu memberi jawaban yang sama.</dd></div>
+<div><dt>AI</dt><dd>Membandingkan pernyataan The Fed dan menjelaskan perubahannya. Setiap penjelasan wajib mengutip teks asli, dan kutipan yang tidak ditemukan akan ditolak.</dd></div>
+<div><dt>Telegram</dt><dd>Program Python mengirim satu pesan untuk setiap rilis baru.</dd></div></dl></section>
+<section class="wrap two"><div><h2>Alerts on record</h2><div id="alerts"></div></div><div><h2>Limits</h2><ul class="limits"><li>Bias membandingkan angka dengan bulan sebelumnya, karena sumber gratis tidak menyediakan perkiraan pasar.</li><li>Batas pada aturan masih perkiraan awal dan belum disesuaikan dengan data masa lalu.</li><li>Pernyataan The Fed yang baru belum dibaca secara otomatis.</li><li>GDP hanya ada di kalender, karena sumber datanya memerlukan kunci akses pribadi.</li></ul></div></section>
 </main>
-<footer class="wrap dim">Not investment advice. Move data from Binance, January 2019 to September 2026. <a href="https://github.com/rivardoad9-source/NewsAgent">Code on GitHub</a></footer>
+<footer class="wrap dim">Bukan saran investasi. Data gerak harga dari Binance, Januari 2019 sampai September 2026. <a href="https://github.com/rivardoad9-source/NewsAgent">Code on GitHub</a></footer>
 <script src="data.js"></script><script src="app.js"></script></body></html>

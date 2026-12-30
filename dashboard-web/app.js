@@ -3,14 +3,16 @@
   const D = window.MACROAI_DATA, $ = (i) => document.getElementById(i), HOUR = 36e5;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const IND = {
-    CPI: { name: "Consumer prices", short: "CPI", series: "CUSR0000SA0", kind: "index", span: 0.5, step: 0.01, note: "yearly change, seasonally adjusted" },
-    PPI: { name: "Producer prices", short: "PPI", series: "WPSFD4", kind: "index", span: 1, step: 0.01, note: "yearly change, seasonally adjusted" },
-    NFP: { name: "New jobs", short: "Jobs report", series: "CES0000000001", kind: "change", span: 200, step: 1, note: "monthly change in payrolls" },
-    UNEMPLOYMENT: { name: "Unemployment", short: "Jobs report", series: "LNS14000000", kind: "rate", span: 0.5, step: 0.1, note: "share of the workforce" },
+    CPI: { name: "Consumer prices", short: "CPI", series: "CUSR0000SA0", kind: "index", span: 0.5, step: 0.01, note: "Perubahan dari tahun lalu, sudah disesuaikan musim" },
+    PPI: { name: "Producer prices", short: "PPI", series: "WPSFD4", kind: "index", span: 1, step: 0.01, note: "Perubahan dari tahun lalu, sudah disesuaikan musim" },
+    NFP: { name: "New jobs", short: "Jobs report", series: "CES0000000001", kind: "change", span: 200, step: 1, note: "Perubahan jumlah pekerja dari bulan lalu, dalam ribuan" },
+    UNEMPLOYMENT: { name: "Unemployment", short: "Jobs report", series: "LNS14000000", kind: "rate", span: 0.5, step: 0.1, note: "Bagian angkatan kerja yang menganggur" },
   };
   const EVENT = { CPI: "Consumer prices (CPI)", PPI: "Producer prices (PPI)", NFP: "Jobs report", GDP: "GDP", FOMC: "Fed rate decision" };
   const fmt = (k, v) => k === "NFP" ? `${v < 0 ? "−" : ""}${Math.abs(Math.round(v))}K` : `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(k === "UNEMPLOYMENT" ? 1 : 2)}%`;
   const month = (p, long) => new Date(p + "-15T12:00Z").toLocaleDateString("en-US", { month: long ? "long" : "short", year: "numeric" });
+  const bulan = (p, long) => new Date(p + "-15T12:00Z").toLocaleDateString("id-ID", { month: long ? "long" : "short", year: "numeric" });
+  const tanggal = (d) => new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   const shift = (p, n) => { const [y, m] = p.split("-").map(Number), t = y * 12 + m - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; };
   const r2 = (x) => Math.round(x * 100) / 100;
 
@@ -50,15 +52,15 @@
     return guess + (guess - Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`));
   };
   const all = Object.entries(D.dates).flatMap(([k, v]) => v.map((d) => ({ k, t: k === "FOMC" ? nyToUtc(d, 14, 0) : nyToUtc(d, 8, 30) }))).sort((a, b) => a.t - b.t);
-  const when = (t) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = (t) => `${new Date(t).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })} pukul ${new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
   const DAYS = 42, DAY = 864e5, BRIEF = { CPI: "Consumer prices", PPI: "Producer prices", NFP: "Jobs report", GDP: "GDP", FOMC: "Fed decision" };
   let sel = null, runwayDay = "";
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const reaction = (k) => {
-    if (k === "FOMC") { const m = D.fed.meetings.at(-1).move.BTC["15m"]; return [`<i>Bitcoin</i> ${m < 0 ? "fell" : "rose"} ${Math.abs(m).toFixed(2)}%`, "<i>after the last one.</i>", "The move is the first 15 minutes after the December 9 statement."]; }
+    if (k === "FOMC") { const m = D.fed.meetings.at(-1).move.BTC["15m"]; return [`<i>Bitcoin</i> ${m < 0 ? "fell" : "rose"} ${Math.abs(m).toFixed(2)}%`, "<i>after the last one.</i>", `Angka gerak diambil dari 15 menit pertama setelah pernyataan ${tanggal(D.fed.meetings.at(-1).date + "T12:00Z")}.`]; }
     const m = D.calibration.combos.find((x) => x.indicator === k && x.asset === "BTC" && x.horizon === "15m");
     if (!m) return ["<i>No market history</i>", "<i>recorded yet.</i>", ""];
-    return ["<i>Bitcoin usually</i>", `<i>moves</i> ${m.move.toFixed(2)}%<i>,</i>`, "The move is the average for the first 15 minutes, up or down, since 2019.", `${(m.move / D.normalDay.BTC["15m"].mean).toFixed(1)} times <i>normal.</i>`];
+    return ["<i>Bitcoin usually</i>", `<i>moves</i> ${m.move.toFixed(2)}%<i>,</i>`, "Angka gerak adalah rata-rata 15 menit pertama sejak 2019, naik maupun turun.", `${(m.move / D.normalDay.BTC["15m"].mean).toFixed(1)} times <i>normal.</i>`];
   };
   const runway = (left) => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -71,13 +73,13 @@
   };
   const clock = () => {
     const left = all.filter((e) => e.t > Date.now());
-    if (!left.length) { $("line").textContent = "No dates left on the calendar."; $("nextWhen").textContent = "Next year's dates need to be added."; $("runway").replaceChildren(); return; }
+    if (!left.length) { $("line").textContent = "No dates left on the calendar."; $("nextWhen").textContent = "Jadwal tahun berikutnya perlu ditambahkan."; $("runway").replaceChildren(); return; }
     if (!sel || sel.t <= Date.now()) sel = left[0];
     const s = Math.floor((sel.t - Date.now()) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     const c = d ? `${plural(d, "day")}, ${plural(h, "hour")}` : h ? `${plural(h, "hour")}, ${plural(m, "minute")}` : `${m}m ${s % 60}s`, r = reaction(sel.k);
     const html = `<span>${BRIEF[sel.k]} <i>in</i></span><span>${c}<i>.</i></span><span>${r[0]}</span><span>${r[1]}</span>${r[3] ? `<span>${r[3]}</span>` : ""}`;
     if ($("line").dataset.now !== html) { $("line").dataset.now = html; $("line").innerHTML = html; }
-    $("nextWhen").textContent = `${when(sel.t)}, your time (${sel.k === "FOMC" ? "2:00 p.m." : "8:30 a.m."} in New York). ${r[2]}`;
+    $("nextWhen").textContent = `${when(sel.t)}, waktu perangkat Anda (${sel.k === "FOMC" ? "14.00" : "08.30"} di New York). ${r[2]}`;
     const key = `${new Date().toDateString()}${left.length}`; if (runwayDay !== key) { runwayDay = key; runway(left); }
     $("runway").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.t) === sel.t && b.dataset.k === sel.k)));
   };
@@ -114,16 +116,16 @@
   const moves = (k) => {
     const key = k === "UNEMPLOYMENT" ? "NFP" : k, c = D.calibration.combos.filter((x) => x.indicator === key), top = Math.max(...c.map((x) => x.move), ...Object.values(D.normalDay).flatMap((a) => Object.values(a).map((x) => x.mean)));
     const T = { "15m": "15 min", "1h": "1 hour", "4h": "4 hours" }, x0 = c.find((x) => x.asset === "BTC" && x.horizon === "15m"), r = x0.move / D.normalDay.BTC["15m"].mean;
-    return `<div><h3>${r >= 1.5 ? `Bitcoin moves ${r.toFixed(1)} times a normal morning in the first 15 minutes` : "The market barely reacts more than on a normal morning"}</h3><p class="dim">Average size of the move after ${key === "NFP" ? "the jobs report" : IND[key].short}, up or down, against every weekday at the same time since 2019.</p><div class="moves">${["BTC", "ETH"].map((a) => `<div><b>${a === "BTC" ? "Bitcoin" : "Ethereum"}</b>${["15m", "1h", "4h"].map((h) => { const m = c.find((x) => x.asset === a && x.horizon === h).move, z = D.normalDay[a][h].mean; return `<div class="mv"><span>${T[h]}</span><span class="bars"><i style="width:${m / top * 100}%"></i><i style="width:${z / top * 100}%"></i></span><b>${m.toFixed(2)}% (${(m / z).toFixed(1)}×)</b></div>`; }).join("")}</div>`).join("")}</div><p class="key"><span><i class="bull"></i>Release day</span><span><i></i>Normal weekday</span></p></div>`;
+    return `<div><h3>${r >= 1.5 ? `Bitcoin moves ${r.toFixed(1)} times a normal morning in the first 15 minutes` : "The market barely reacts more than on a normal morning"}</h3><p class="dim">Rata-rata besar gerak harga setelah ${key === "NFP" ? "laporan tenaga kerja" : IND[key].short}, naik maupun turun, dibandingkan dengan setiap hari kerja pada jam yang sama sejak 2019.</p><div class="moves">${["BTC", "ETH"].map((a) => `<div><b>${a === "BTC" ? "Bitcoin" : "Ethereum"}</b>${["15m", "1h", "4h"].map((h) => { const m = c.find((x) => x.asset === a && x.horizon === h).move, z = D.normalDay[a][h].mean; return `<div class="mv"><span>${T[h]}</span><span class="bars"><i style="width:${m / top * 100}%"></i><i style="width:${z / top * 100}%"></i></span><b>${m.toFixed(2)}% (${(m / z).toFixed(1)}×)</b></div>`; }).join("")}</div>`).join("")}</div><p class="key"><span><i class="bull"></i>Release day</span><span><i></i>Normal weekday</span></p></div>`;
   };
   const detail = () => {
     const k = pick, h = headline(k), pts = history(k, S[k]).slice(-24), r = D.rules[k], sp = IND[k].span, c = chart(k, pts), base = h.now, unit = k === "NFP" ? "thousand" : "%";
-    const why = h.before === undefined ? `<p class="dim">No bias this month. The number for ${month(shift(h.prevPeriod, -12), true)} was never published because of the US government shutdown, so ${month(h.prevPeriod, true)} has no yearly change to compare with.</p>` : "";
+    const why = h.before === undefined ? `<p class="dim">Bulan ini tidak ada bias. Angka ${bulan(shift(h.prevPeriod, -12), true)} tidak pernah terbit karena penutupan pemerintahan AS, sehingga ${bulan(h.prevPeriod, true)} tidak punya perubahan tahunan untuk dibandingkan.</p>` : "";
     const cut = r.shape === "BANDED" ? [[-sp, r.band[0], "bear"], [r.band[0], -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, r.band[1], "bull"], [r.band[1], sp, "bear"]] : [[-sp, -r.buffer, "bull"], [-r.buffer, r.buffer, "neut"], [r.buffer, sp, "bear"]];
     const next = month(shift(h.period, 1), true).split(" ")[0];
     const at = (d) => fmt(k, r2(base + d)), cuts = r.shape === "BANDED"
-      ? `<li><b>Bullish</b> from ${at(r.band[0])} to ${at(-r.buffer)}, or ${at(r.buffer)} to ${at(r.band[1])}</li><li><b>Bearish</b> below ${at(r.band[0])} or above ${at(r.band[1])}</li>`
-      : `<li><b>Bullish</b> below ${at(-r.buffer)}</li><li><b>Bearish</b> above ${at(r.buffer)}</li>`;
+      ? `<li><b>Bullish</b> antara ${at(r.band[0])} dan ${at(-r.buffer)}, atau ${at(r.buffer)} dan ${at(r.band[1])}</li><li><b>Bearish</b> di bawah ${at(r.band[0])} atau di atas ${at(r.band[1])}</li>`
+      : `<li><b>Bullish</b> di bawah ${at(-r.buffer)}</li><li><b>Bearish</b> di atas ${at(r.buffer)}</li>`;
     const ev = k === "UNEMPLOYMENT" ? "NFP" : k, nx = all.find((e) => e.k === ev && e.t > Date.now()), mv = D.calibration.combos.find((x) => x.indicator === ev && x.asset === "BTC" && x.horizon === "15m").move, isLive = note.bls === "live";
     $("now").innerHTML = `<div class="nowTop"><h3>${IND[k].name}</h3><span class="tag${isLive ? "" : " off"}">${isLive ? "Live" : "Saved"}</span></div><p class="big">${fmt(k, h.now)}</p><p class="dim" id="read"></p>${c.svg}<div class="ends"><span>${month(pts[0][0])}</span><span>${month(pts.at(-1)[0])}</span></div>
       <dl class="facts"><div><dt>Bias</dt><dd>${chip(verdict(k, h.now, h.before))}</dd></div><div><dt>Usual Bitcoin move</dt><dd>${mv.toFixed(2)}%</dd></div><div><dt>Next number</dt><dd>${nx ? new Date(nx.t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Not set"}</dd></div></dl>`;
@@ -131,15 +133,15 @@
     $("detail").innerHTML = `<div><h3>If ${next} comes in at</h3><div class="what"><input id="guess" type="number" step="${IND[k].step}" aria-label="${IND[k].name}, ${unit}"><span class="dim">${unit}</span><span id="out" aria-live="polite"></span></div>
       <div class="strip" aria-hidden="true">${cut.map(([a, b, x]) => `<i class="${x}" style="width:${(b - a) / (2 * sp) * 100}%"></i>`).join("")}</div><input id="slide" type="range" min="${-sp}" max="${sp}" step="${IND[k].step}" aria-label="Change from the latest number">
       <p class="key"><span><i class="bull"></i>Bullish</span><span><i></i>Neutral</span><span><i class="bear"></i>Bearish</span></p><p id="say"></p><ul class="cuts">${cuts}</ul>${why}</div>${moves(k)}`;
-    const idle = `${month(h.period)}${h.before === undefined ? "" : `, was ${fmt(k, h.before)}`}. ${IND[k].note[0].toUpperCase()}${IND[k].note.slice(1)}.`; $("read").textContent = idle;
+    const idle = `${bulan(h.period)}${h.before === undefined ? "" : `, sebelumnya ${fmt(k, h.before)}`}. ${IND[k].note}.`; $("read").textContent = idle;
     const svg = $("now").querySelector("svg"), cur = svg.querySelector(".cur");
-    svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * c.W, p = pts.reduce((m, q) => Math.abs(c.X(q[0]) - x) < Math.abs(c.X(m[0]) - x) ? q : m); cur.setAttribute("d", `M${c.X(p[0])} 0V210`); $("read").textContent = `${month(p[0])}: ${fmt(k, p[1])}`; };
+    svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * c.W, p = pts.reduce((m, q) => Math.abs(c.X(q[0]) - x) < Math.abs(c.X(m[0]) - x) ? q : m); cur.setAttribute("d", `M${c.X(p[0])} 0V210`); $("read").textContent = `${bulan(p[0])}: ${fmt(k, p[1])}`; };
     svg.onpointerleave = () => { cur.removeAttribute("d"); $("read").textContent = idle; };
     const g = $("guess"), s = $("slide");
     const show = (v) => {
-      const x = verdict(k, v, base); $("out").innerHTML = x ? chip(x) : ""; if (!x) { $("say").textContent = "Enter a number to see the bias."; return; }
+      const x = verdict(k, v, base); $("out").innerHTML = x ? chip(x) : ""; if (!x) { $("say").textContent = "Isi angkanya untuk melihat bias."; return; }
       const d = v - base, big = r.shape === "BANDED" && x === "BEARISH";
-      $("say").textContent = x === "NEUTRAL" ? `Close to the latest ${fmt(k, base)}, so the rules give no direction.` : big ? "A jump this large in either direction is read as bad for risk assets." : r.shape === "BANDED" ? "A clear but moderate change is read as good for risk assets." : d < 0 ? "Cooling prices leave room for lower rates, which usually helps risk assets." : "Hotter prices keep rates high for longer, which usually hurts risk assets.";
+      $("say").textContent = x === "NEUTRAL" ? `Hampir sama dengan angka terakhir, ${fmt(k, base)}, jadi aturan tidak memberi arah.` : big ? "Perubahan sebesar ini, naik atau turun, dibaca buruk untuk aset berisiko." : r.shape === "BANDED" ? "Perubahan yang jelas tetapi masih wajar dibaca baik untuk aset berisiko." : d < 0 ? "Kenaikan harga yang melambat memberi ruang untuk menurunkan suku bunga. Ini biasanya baik untuk aset berisiko." : "Kenaikan harga yang lebih cepat membuat suku bunga tinggi lebih lama. Ini biasanya menekan aset berisiko.";
     };
     g.oninput = () => { const v = g.value === "" ? NaN : Number(g.value); if (Number.isFinite(v)) s.value = v - base; show(v); };
     s.oninput = () => { const v = r2(base + Number(s.value)); g.value = v; show(v); };
@@ -149,18 +151,19 @@
     const f = D.fed.readings[fedPick], m = D.fed.meetings.find((x) => x.date === f.date), day = (d) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric" }), sg = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)}%`;
     $("fedHead").textContent = `The Fed ${m.action === "Held" ? "held its rate at" : `${m.action.toLowerCase()} its rate to`} ${m.rate}%. AI reading: ${f.overall.toLowerCase()}.`;
     $("fedSeg").innerHTML = D.fed.readings.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${i === fedPick}">${day(x.date)}</button>`).join("");
-    $("fedBody").innerHTML = `<div><h3>What changed since ${day(f.vs)}</h3><p class="diff">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p>
+    $("fedBody").innerHTML = `<div><h3>What changed since ${day(f.vs)}</h3><p class="diff" lang="en">${f.diff.map(([t, x]) => t === "same" ? esc(x) : t === "del" ? `<del>${esc(x)}</del>` : `<ins>${esc(x)}</ins>`).join(" ")}</p>
       <p class="key"><span><del>Removed</del></span><span><ins>Added</ins></span></p></div>
-      <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q>${esc(p.quote)}</q></li>`).join("")}</ul>
-      <p class="dim">Vote ${m.vote}. Bitcoin moved ${sg(m.move.BTC["15m"])} in 15 minutes and ${sg(m.move.BTC["4h"])} in 4 hours after the statement. Read by ${D.fed.reader} on 30 December 2026. Firmer means leaning toward higher rates.</p></div>`;
+      <div><h3>${esc(f.summary)}</h3><ul class="pts">${f.points.map((p) => `<li><b>${p.topic}: ${p.tone.toLowerCase()}.</b> ${esc(p.why)}<q lang="en">${esc(p.quote)}</q></li>`).join("")}</ul>
+      <p class="dim">Hasil suara ${m.vote}. Setelah pernyataan ini, Bitcoin bergerak ${sg(m.move.BTC["15m"])} dalam 15 menit dan ${sg(m.move.BTC["4h"])} dalam 4 jam. Dibaca oleh ${D.fed.reader} pada ${tanggal(D.fed.readOn + "T12:00Z")}. Firmer berarti condong ke suku bunga lebih tinggi, softer sebaliknya.</p></div>`;
   };
   $("fedSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; fedPick = Number(b.dataset.i); fed(); $("fedSeg").querySelector(`[data-i="${fedPick}"]`).focus(); };
   fed();
 
   // ---------- Proof and alerts ----------
   const cb = D.calibration.combos, rates = cb.map((c) => c.rate);
-  $("proofText").textContent = `Tested on releases since 2019, the bias matched the market's direction ${Math.min(...rates)}% to ${Math.max(...rates)}% of the time. A coin flip gives 50%, and the 95% range of every test includes it. The size of the move is the useful part.`;
+  $("proofText").textContent = `Pada rilis sejak 2019, bias cocok dengan arah pasar sebanyak ${Math.min(...rates)}% sampai ${Math.max(...rates)}%. Lempar koin memberi 50%, dan rentang 95% dari setiap pengujian masih mencakup angka itu. Yang berguna adalah besar geraknya, bukan arahnya.`;
   const SHORT = { CPI: "CPI", PPI: "PPI", NFP: "New jobs", UNEMPLOYMENT: "Unemployment" }, COIN = { BTC: "Bitcoin", ETH: "Ethereum" }, lo = 35, hi = 65, pos = (x) => (x - lo) / (hi - lo) * 100;
+  const T = { "15m": "15 menit", "1h": "1 jam", "4h": "4 jam" };
   $("swarm").innerHTML = ["BTC", "ETH"].map((a) => {
     const put = [], dots = cb.map((c, i) => ({ ...c, i })).filter((c) => c.asset === a).sort((x, y) => Math.abs(x.rate - 50) - Math.abs(y.rate - 50)).map((c) => {
       let l = 0; while (put.some((q) => q.l === l && Math.abs(q.r - c.rate) < 1.7)) l = l > 0 ? -l : 1 - l; put.push({ l, r: c.rate });
@@ -168,13 +171,13 @@
     }).join("");
     return `<div class="lane"><b>${COIN[a]}</b><div class="field">${dots}</div></div>`;
   }).join("") + `<div class="lane axis" aria-hidden="true"><b></b><div class="field">${[40, 50, 60].map((x) => `<span style="left:${pos(x)}%">${x}%${x === 50 ? " coin flip" : ""}</span>`).join("")}</div></div>`;
-  const idleDot = "Each dot is one test: one release type, one coin, one time window. Point at a dot for its result."; $("dotRead").textContent = idleDot;
-  $("swarm").onpointerover = (e) => { const c = cb[e.target.dataset?.i]; $("swarm").querySelector(".on")?.classList.remove("on"); if (!c) { $("dotRead").textContent = idleDot; return; } e.target.classList.add("on"); $("dotRead").textContent = `${SHORT[c.indicator]}, ${COIN[c.asset]}, ${c.horizon} after release: right ${c.rate.toFixed(1)}% of ${c.n} times.`; };
+  const idleDot = "Setiap titik adalah satu pengujian: satu jenis rilis, satu koin, satu rentang waktu. Arahkan kursor ke titik atau ketuk untuk melihat hasilnya."; $("dotRead").textContent = idleDot;
+  $("swarm").onpointerover = (e) => { const c = cb[e.target.dataset?.i]; $("swarm").querySelector(".on")?.classList.remove("on"); if (!c) { $("dotRead").textContent = idleDot; return; } e.target.classList.add("on"); $("dotRead").textContent = `${SHORT[c.indicator]}, ${COIN[c.asset]}, ${T[c.horizon]} setelah rilis: tepat ${c.rate.toFixed(1)}% dari ${c.n} kali.`; };
   $("proofTable").innerHTML = `<thead><tr><th>Release</th><th>Coin</th><th>Window</th><th>Right</th><th>95% range</th><th>Tests</th></tr></thead><tbody>${cb.map((c) => `<tr><td>${SHORT[c.indicator]}</td><td>${c.asset}</td><td>${c.horizon}</td><td>${c.rate.toFixed(1)}%</td><td>${(c.rate - 1.96 * c.se).toFixed(0)} to ${(c.rate + 1.96 * c.se).toFixed(0)}%</td><td>${c.n}</td></tr>`).join("")}</tbody>`;
-  $("alerts").innerHTML = D.events.map((e) => { const m = e.moves["BTC/USD"], x = Object.entries(m).filter(([, v]) => v !== null).map(([h, v]) => `${v.toFixed(2).replace("-", "−")}% in ${h}`).join(", "); return `<div class="al"><p><b>${IND[e.indicator].name}, ${new Date(e.release_utc).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}</b></p><p class="dim">${fmt(e.indicator, e.actual)}, was ${fmt(e.indicator, e.previous)}. Bitcoin ${x}.</p><p style="margin-top:10px">${chip(e.verdict)}</p></div>`; }).join("");
+  $("alerts").innerHTML = D.events.map((e) => { const m = e.moves["BTC/USD"], x = Object.entries(m).filter(([, v]) => v !== null).map(([h, v]) => `${v.toFixed(2).replace("-", "−")}% dalam ${T[h]}`).join(", "); return `<div class="al"><p><b>${IND[e.indicator].name}, ${new Date(e.release_utc).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}</b></p><p class="dim">${fmt(e.indicator, e.actual)}, sebelumnya ${fmt(e.indicator, e.previous)}. Bitcoin ${x}.</p><p style="margin-top:10px">${chip(e.verdict)}</p></div>`; }).join("");
 
   // ---------- Live data, saved data as the fallback ----------
-  const status = () => { $("status").textContent = (note.bls === "live" ? "Numbers live from BLS" : note.bls === "loading" ? "Loading live numbers" : `Saved numbers from ${new Date(D.saved.saved + "T12:00Z").toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}, live source unavailable`) + (note.px ? `. ${note.px}` : ""); };
+  const status = () => { $("status").textContent = (note.bls === "live" ? "Angka langsung dari BLS" : note.bls === "loading" ? "Memuat angka terbaru" : `Angka tersimpan per ${tanggal(D.saved.saved + "T12:00Z")}, sumber langsung sedang tidak tersedia`) + (note.px ? `. ${note.px}` : ""); };
   const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
   const parse = (j) => { if (j.status !== "REQUEST_SUCCEEDED") throw Error("BLS"); const o = j.Results.series[0].data.filter((x) => /^M(0[1-9]|1[0-2])$/.test(x.period) && Number.isFinite(parseFloat(x.value))).map((x) => [`${x.year}-${x.period.slice(1)}`, parseFloat(x.value)]); if (o.length < 26) throw Error("short"); return o; };
   const KEY = "macroai-bls-v1";
@@ -192,7 +195,7 @@
     try {
       const j = await get('https://data-api.binance.vision/api/v3/ticker/24hr?symbols=["BTCUSDT","ETHUSDT"]');
       $("prices").innerHTML = j.map((x) => { const p = Number(x.priceChangePercent); return `<span>${x.symbol.slice(0, 3)} <b>$${Math.round(x.lastPrice).toLocaleString("en-US")}</b> <span class="dim">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(1)}%</span></span>`; }).join(""); note.px = "";
-    } catch { note.px = "Prices unavailable"; if ($("prices").childElementCount) note.px = "Prices are not updating"; }
+    } catch { note.px = "Harga tidak tersedia"; if ($("prices").childElementCount) note.px = "Harga tidak diperbarui"; }
     status();
   };
   clock(); setInterval(clock, 1000); if (sel && IND[sel.k]) pick = sel.k; tiles(); detail(); status();
